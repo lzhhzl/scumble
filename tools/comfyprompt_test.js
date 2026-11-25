@@ -177,6 +177,33 @@ async function main() {
         check("a recipe without a factor target ignores a factor", eq(pf.up.inputs, fixed.prompt.up.inputs) && eq(pf.loader.inputs, fixed.prompt.loader.inputs));
     });
 
+    // item 73, fanout-setting-slot-clobbers-targets: one setting output wired to two inputs is one Settings row (keyed by
+    // its first input), and its value reaches both inputs, on the whole picture and on the queue's rows (rowValues)
+    await section("one setting output on two inputs: one shared row", async () => {
+        const r = clone(norm("rtx_vsr_local"));
+        r.prompt.rtx2 = clone(r.prompt.rtx);
+        const first = r.settings.find((s) => s.index === 1);
+        r.settings.push({ ...first, node: "rtx2", label: "Second" });
+        const key = `${r.id}/${first.node}:${first.input}`;
+        check("rowKey names the row's first input", C.rowKey(r, 1) === key && C.rowKey(r, 9) === "", C.rowKey(r, 1));
+        const p = C.wholePicturePrompt(r, REF, 2, { 1: { value: "LOW", target: key } });
+        check("the whole picture writes the shared row's value into both inputs", p.rtx.inputs[first.input] === "LOW" && p.rtx2.inputs[first.input] === "LOW", JSON.stringify([p.rtx.inputs[first.input], p.rtx2.inputs[first.input]]));
+        const other = C.wholePicturePrompt(r, REF, 2, { 1: { value: "LOW", target: `${r.id}/rtx2:${first.input}` } });
+        check("a row keyed by the second input (another recipe's) writes neither", other.rtx.inputs[first.input] === r.prompt.rtx.inputs[first.input] && other.rtx2.inputs[first.input] === r.prompt.rtx.inputs[first.input]);
+        const H = await import(pathToFileURL(path.join(ROOT, "renderer", "editor", "host_presets.js")).href);
+        const part = H.HostPresetsPart;
+        const fake = { recipe: r, objectInfo: null, _ownValues: false, rememberedValue: () => undefined };
+        const targets = part.settingTargets.call(fake, {});
+        const row = targets.filter((t) => t.index === 1);
+        check("settingTargets gives one row for the index, with the other input in also", row.length === 1 && eq(row[0].also, [`${r.id}/rtx2:${first.input}`]) && row[0].alsoLabels.length === 1, JSON.stringify(row.map((t) => [t.key, t.also])));
+        const ed = { settings: { 1: { target: key, value: "LOW" } } };
+        const rows = new Map(part.rowValues.call(fake, ed, targets));
+        check("rowValues sends the row's value to both inputs", rows.get(key) === "LOW" && rows.get(`${r.id}/rtx2:${first.input}`) === "LOW", JSON.stringify([...rows]));
+        const prov = { id: "pv", kind: "provider", provider: "fal", settings: [{ index: 1, key: "a", spec: ["INT", {}] }, { index: 1, key: "b", spec: ["INT", {}] }, { index: 2, key: "c", spec: ["INT", {}] }] };
+        const pt = part.settingTargets.call({ ...fake, recipe: prov }, {});
+        check("a provider recipe's rows with one index are one row too", pt.length === 2 && eq(pt[0].also, ["provider/pv/fal:b"]), JSON.stringify(pt.map((t) => t.also)));
+    });
+
     // boxes in the prompt on the user's ComfyUI: a recipe's `boxes` (flux3_klein_local), the node's box_prompt by name,
     // the declared input rewired on a copy of the graph, the sentence of an older node, the boxes of Generate new scaled
     await section("boxes: the node's box_prompt", async () => {

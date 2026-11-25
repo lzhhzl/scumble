@@ -10,6 +10,17 @@
 // App-only: host.js imports it; it is not in tools/build_node.py FILES (the node has no whole-picture route, and its
 // own graphs wire box_prompt by hand). Pure, no DOM, no editor: tools/comfyprompt_test.js imports this file.
 
+/**
+ * The target key of a ComfyUI recipe's Settings row `index`: its first `settings` entry's (one setting output wired to
+ * several inputs is one row, host_presets.js sharedRows), or "" when the recipe has no such row.
+ * @param {any} r
+ * @param {number} index
+ */
+export function rowKey(r, index) {
+    const s = (Array.isArray(r && r.settings) ? r.settings : []).find((x) => x && x.index === index);
+    return s ? `${r.id}/${s.node}:${s.input}` : "";
+}
+
 /** The node of wholePicturePrompt whose picture is the answer. */
 export const WHOLE_OUTPUT = "scumble_out";
 /** What the canvas node becomes: the Inpaint Canvas pack's loader of a stored picture (`ref`: a JSON file reference). */
@@ -97,8 +108,9 @@ export function wholePicturePrompt(r, ref, factor, settings) {
         if (!s || s.node === r.canvas) continue;
         const entry = settings ? settings[String(s.index)] : undefined;
         const node = prompt[s.node];
-        // a row of another recipe under the same index (settings re-keyed by a recipe picked meanwhile) is not this one's
-        if (entry && entry.target && entry.target !== `${r.id}/${s.node}:${s.input}`) continue;
+        // a row of another recipe under the same index (settings re-keyed by a recipe picked meanwhile) is not this one's;
+        // an output wired to several inputs is one row, keyed by its first input (item 73)
+        if (entry && entry.target && entry.target !== rowKey(r, s.index)) continue;
         if (entry && entry.value != null && node && node.inputs) node.inputs[s.input] = entry.value;
     }
     const target = r.factor && typeof r.factor.input === "string" ? r.factor.input : "";

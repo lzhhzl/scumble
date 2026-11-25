@@ -363,17 +363,22 @@ planning it. A new item gets its number and a few lines here; its research goes 
   the answer lands at its own size over the picture; relight gate case u counts the canvases made) and
   `own-pixels-mips-block-main-thread` (`ownPixelsFor` passes the view pass's `screen` / `display`, `filterKey` keys on the
   paint's `chainEpoch` for those, `passStores` primes the paint; the deeppaint gate with the scheduler's budget at 0).
-  **Left, 3 shoulds:** `untick-row-falls-to-comfy-default` and `fanout-setting-slot-clobbers-targets` (a fanned-out
-  setting slot: one shared row or one per target is the user's call), `flat-psd-extra-channel-as-transparency` (needs a
-  fixture from Photoshop and one from another writer first). **The 58 nice (2026-11-24, unreleased, five commits from
+  **The last 3 shoulds (2026-11-25, unreleased):** `untick-row-falls-to-comfy-default` was fixed already in `a64e41f9`
+  (0.1.57's CHANGELOG); `fanout-setting-slot-clobbers-targets` as one shared row (the user, 2026-11-25: "One shared
+  row"; `host_presets.js` `sharedRows`, the row's `also` keys in `rowValues`, `comfyprompt.rowKey` for the whole picture
+  and the ComfyUI upscale; `tools/comfyprompt_test.js`); `flat-psd-extra-channel-as-transparency` built from the spec
+  (the user: "Build from the spec", no Photoshop fixture): a negative layer count marks merged transparency, a flat file
+  without layer info reads an extra channel as a saved selection when the image resources (1006 / 1045 / 1053) name it
+  (`inpaint_layered.js` `namedExtraChannels`, `mergedHasAlpha`; `tools/layered_test.js`). **The 58 nice (2026-11-24, unreleased, five commits from
   `c3cdd607`):** 57 fixed, CHANGELOG "Fixed, from the code review" of 0.1.60; most with a gate check that fails without
   the fix (new: gate `mainunit`, five plain-Node tests of `electron/main`; `tools/surface_test.js` in the `depth` gate);
   light ones without a test: the LaMa kill before spawn, the 256 grants, the MCP launcher's stdout, the film look's
   name, the mask upload, the inline boxes editor, the compositor's evict, the null sampler, the video picker, the open
   into a closed tab, the scope, Florence-2's cancel, the clone source, the plugin chain, the landing counter, the held
   Deep paint pixels, `mean_color`'s strips, the turned tip's reach. The assistant asks more since (a user's 3D object,
-  a layer locked by its group). **Left:** `p1-outpaint-shadow/shadow-thin-object-coarsened-away` (thin legs lost when
-  the shadow grid is coarsened: a max-pooled coverage darkens the shadow, the user's eye first).
+  a layer locked by its group). The 58th, `shadow-thin-object-coarsened-away` (2026-11-25, unreleased): the box, the
+  foot and the standing columns from each coarse block's most opaque pixel (`coarserCoverage`'s `solid`), the strength
+  still the mean, so no darker shadow (gate `shadow`, `tools/shadow_test.js`). **Item 73 is done.**
 - 74: an automated tile upscaler / refiner (the user, 2026-11-18, as the answer to issue #14): the picture split into
   overlapping tiles small enough for the model to render at full detail, each refined on its own and put back
   together, one general prompt or one a vision model writes per tile. Pieces that exist: *Each area* (item 54),
@@ -449,7 +454,7 @@ rounds: `PX_ONLY` for `tools/px_test.js`, `tools/mutation_round.py` (`docs/TESTI
 coverage"). `tools/close_app.py` closes an instance by its DevTools port
 (`SCUMBLE_CDP_PORT`). Gates: `pixels editor composite commands shape brush film glb ailabel size transparent generate log
 mcp nodecopy toapis openrouter ark recipes assistant llm export pxjobs upscale layered platform lint types help skins
-magnific oxen quit document docux metadata tiff canvasonly clip groups comfyview portable selection limit maps depth maskview edges depthfx grading masks effects mcpb blendmodes relight cloudjobs loras key areas cli helpers deeppaint wrap meshwarp mainunit`, plus `docperf:<W>x<H>` (a .scumble save and open at size), `smoke` (a real Flux run; check `/queue` first, and not while the user needs
+magnific oxen quit document docux metadata tiff canvasonly clip groups comfyview portable selection limit maps depth maskview edges depthfx grading masks effects mcpb blendmodes relight cloudjobs loras key areas cli helpers deeppaint wrap meshwarp mainunit shadow`, plus `docperf:<W>x<H>` (a .scumble save and open at size), `smoke` (a real Flux run; check `/queue` first, and not while the user needs
 ComfyUI), `perf:<W>x<H>`, `exportperf:<W>x<H>[,--filter=film.look]`, `tiffperf:<W>x<H>` (a TIFF export and open at size) and `huge:<W>x<H>` (the 30k gate; it refuses to run
 against a connected instance). `quit` and `quit:<W>x<H>` start and close their own instances (port +17): a test that
 closes the app must send WM_CLOSE, since a page's `window.close()` skips the window's close event. **`--offline` starts the instance with `--no-comfy`**: it does not connect, so no upload is

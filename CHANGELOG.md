@@ -2,6 +2,21 @@
 
 What changed in each release, for the people who use Scumble. The release on GitHub carries
 the section for its version; `docs/` and the commit history hold the technical detail.
+## Unreleased
+
+- **Fixed, from the code review:**
+  - One setting output of the Inpaint Canvas node wired to several inputs in the ComfyUI window (the seed of two
+    samplers, say) is one row in the Settings panel, and its value now goes to every input it feeds. Before, it showed
+    as two rows that both set only the last input, and the others ran with the recipe's saved value. The row's label
+    says how many more inputs it feeds, its tooltip names them.
+  - A flat PSD with a saved selection (an *Alpha 1* channel from Photoshop) opens as the picture it is. Before, the
+    channel was read as transparency and cut the picture out where the selection was dark. A layered PSD now reads its
+    merged transparency only where the file says it has one; a flat RGBA file of another program keeps its
+    transparency.
+  - *Contact shadow* with a long reach or a wide softness on a thin object (a pole, a chair on thin legs): the layer is
+    no longer refused as having nothing opaque, and the shadow starts at the floor under the legs instead of at the
+    seat. It is no darker than before.
+
 ## 0.1.60 - 2026-11-24
 
 - **Realism Pass on workstation cards:** when the node pack on your ComfyUI still refuses an RTX PRO Blackwell, RTX
