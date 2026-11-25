@@ -4,6 +4,19 @@ What changed in each release, for the people who use Scumble. The release on Git
 the section for its version; `docs/` and the commit history hold the technical detail.
 ## Unreleased
 
+- **New commands for agents and the assistant:** `crop_info` (what the next Generate sends: the crop, its edge, the
+  emitted size, where each reference goes), `read_pixels` (the colour at a point, or a box's values, mean, range and
+  histogram, of the picture or one layer), `read_manual` (the manual's chapters, one chapter, or a search),
+  `get_recipe` (one recipe in full), `list_providers` (the API providers and whether a key is stored, never the key),
+  `probe_comfy` (the configured ComfyUI's version, GPUs, queue, node pack and missing model files, as *Test* in
+  Settings) and `list_fonts` (the font families text takes, and a font file imported from a path). The assistant runs
+  them without asking, except a font import. Also: `import_recipe` (a recipe or workflow file from a path, as
+  *File › Import Workflow as Recipe*), a LUT or a grain plate loaded from a path by `add_filter` and `set_filter`
+  (`lut_path`, `plate_path`, `remove_plate`), and the Highres fix of API runs as `set_node_params`' `api_size`. The
+  assistant asks before each of those. And three that paint: `draw_shape` (a rectangle, ellipse, polygon, line,
+  Bezier or freehand shape, filled and / or outlined, as the Shape tool), `paint_stroke` (a brush stroke along points
+  on a layer, its mask or the selection) and `patch_selection` (the Patch tool and Content-aware move, by an offset).
+  With them the assistant can circle something in red, paint a mask by hand or move an object a little.
 - **Fixed, from the code review:**
   - One setting output of the Inpaint Canvas node wired to several inputs in the ComfyUI window (the seed of two
     samplers, say) is one row in the Settings panel, and its value now goes to every input it feeds. Before, it showed

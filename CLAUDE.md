@@ -138,7 +138,7 @@ written down anywhere.
   --enable-manager`; three packs fail at import as before: `dlss`, `inpaint`, `comfyui-tosvg`); the live node folder
   is at `f7f278f` (the 0.1.57 editor); the node on the Comfy Registry is 0.4.1, Active; the Store's live version is
   0.1.57.
-- **Counts:** 124 MCP tools. `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
+- **Counts:** 135 MCP tools on `main` (124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
 **Open: the user's step or word**
@@ -308,7 +308,13 @@ planning it. A new item gets its number and a few lines here; its research goes 
 - 36: the portable zip ships since 0.1.42; **P3, the `portable` gate on the exe, is open** (on the user's word).
 - 37: the Realism Pass shipped in 0.1.42. The open reimplementations of the network are **parked until there is a
   cleaner way** (`docs/PLAN_RTX_VSR.md` last sections, read again 2026-11-19).
-- 38: new MCP commands: 12 of the 28 candidates shipped in 0.1.42; the other 16 wait (`docs/PLAN_MCP_COMMANDS.md`).
+- 38: new MCP commands: 12 of the 28 candidates shipped in 0.1.42, three more by 0.1.50; **the last 13 built 2026-11-25,
+  unreleased** (the user: "All 13 remaining"; `docs/PLAN_MCP_COMMANDS.md` status line): `renderer/commands_info.js` (the
+  reads, `import_recipe`), `lut_path` / `plate_path` / `remove_plate` on add_filter / set_filter, `api_size` on
+  set_node_params, `renderer/commands_paint.js` (`draw_shape`, `paint_stroke`, `patch_selection`; `patchPlan` in
+  `inpaint_ed_heal.js`, `infoRows` in `inpaint_ed_export.js`: shipped editor files, so the node's next build takes them);
+  gate steps `item38_reads`, `item38_files`, `item38_paint` (commands), policy checks in `tools/assistant_test.js`.
+  Not built: add_text refusing a family not in `list_fonts` (it falls back to a system font, which works).
 - 43: relight shipped in 0.1.47, on the surface maps since 0.1.56. Open (phase 2): a perspective camera, horizon AO,
   gobos from a layer's mask, N3's 15k numbers with lights on; the five generative routes never ran live.
 - 44: grow the Rust kernels, no rewrite: the kernel update shipped in 0.1.54 (`docs/PLAN_WASM_BUILD.md`). New kernels
