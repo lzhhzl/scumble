@@ -1343,7 +1343,70 @@ async function main() {
     console.log("  PASS 28: a layer gobo keeps its layer, lies on the picture's axes, shares one texture with the AO map, and stops the light where the layer is empty");
 }
 
-    console.log("\nALL 28 RELIGHT TESTS PASSED CLEANLY!");
+// ------------------------------------------------------------------------------------------------
+// 29. Perspective (phase 2): a scene with a known camera (focal 120 map px, near left at 2 m, far right at 6 m, the
+//     depth map's far value linear in 1 / Z) gives the camera back from MoGe-2's packed point map: the line, the focal
+//     length, each pixel's place in metres; a light lies on its handle's ray, Close/Far moving it along it; a light near
+//     the camera lights the near side more than the far one, where the relief seen from above lights both alike; a
+//     layer without the switch, or without the points, stays from above.
+// ------------------------------------------------------------------------------------------------
+{
+    const { relightCamera, cameraPoint, cameraZ, lightToCamera, relightPerspOf } = relight;
+    const { packPoints } = await import(editorUrl("inpaint_surface.js"));
+    const { makeMap } = await import(editorUrl("inpaint_maps.js"));
+    const fails = [];
+    const want = (ok, msg) => { if (!ok) fails.push(msg); };
+    const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+    const w = 150, h = 100, f = 120, Wd = 600, Hd = 400;
+    const Zof = (u) => (u < 75 ? 2 : 6);
+    const farOf = (Z) => (1 / Z - 0.583) / -0.546;
+    const dep = new Uint16Array(w * h), pts = new Float32Array(w * h * 3), mask = new Float32Array(w * h).fill(1);
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+        const Z = Zof(u), i = v * w + u;
+        dep[i] = Math.round(farOf(Z) * 65535);
+        pts[3 * i] = (u + 0.5 - w / 2) * Z / f; pts[3 * i + 1] = (v + 0.5 - h / 2) * Z / f; pts[3 * i + 2] = Z;
+    }
+    const xf = [Wd, 0, 0, Hd, 0, 0];
+    const D = makeMap("depth", w, h, dep, xf, {});
+    const pk = packPoints(pts, mask, w, h);
+    want(!!pk && near(pk.meta.f, f, 1), `packPoints reads the focal length: ${pk && pk.meta.f}`);
+    const P = makeMap("points", w, h, pk.data, xf, { frame: "camera", ...pk.meta }, null, "rgb16");
+    const cam = relightCamera(D, P);
+    want(!!cam, "the camera is fitted");
+    if (cam) {
+        want(near(cameraZ(cam, farOf(2)), 2, 0.02) && near(cameraZ(cam, farOf(6)), 6, 0.06), `Z from the depth map: ${cameraZ(cam, farOf(2))}, ${cameraZ(cam, farOf(6))}`);
+        want(near(cam.F, f * Wd / w, 2), `the focal length on the picture: ${cam.F}`);
+        want(relightCamera(D, P) === cam, "the camera is cached per depth map");
+        const p = cameraPoint(cam, 30.5, 20.5, farOf(2));
+        want(near(p[0], (30.5 - 75) * 2 / f, 0.01) && near(p[1], (20.5 - 50) * 2 / f, 0.01) && near(p[2], -2, 0.02), `a pixel's place in metres: ${JSON.stringify(p)}`);
+        // a light on its handle's ray
+        const L0 = lightToCamera({ type: "point", x: 120, y: 200, dist: 0, range: 50 }, D, cam, { depth_scale: 50 });
+        const L5 = lightToCamera({ type: "point", x: 120, y: 200, dist: -50, range: 50 }, D, cam, { depth_scale: 50 });
+        want(near(L0.mz, -2, 0.03) && near(L5.mz, -1, 0.02), `Close/Far along the ray: dist 0 at ${L0.mz}, -50 at ${L5.mz}`);
+        want(near(L5.mx / L5.mz, L0.mx / L0.mz, 1e-6) && near(L5.my / L5.mz, L0.my / L0.mz, 1e-6), "the handle stays on the light's ray");
+        want(near(L0.rangeInMapPixels, 0.5 * cam.S, 1e-9) && cam.S > 3 && cam.S < 30, `the Range in the scene's size: S = ${cam.S}`);
+        // the effect: a light near the camera at the middle of the picture lights the near left more than the far right
+        const light = { id: "light_1", type: "point", x: 300, y: 200, dist: -80, intensity: 100, color: 5500, diffusion: 30, range: 60, on: true };
+        const shadeAt = (u, persp) => {
+            const lm = persp ? lightToCamera(light, D, cam, { depth_scale: 50 }) : lightToMap(light, D, { depth_scale: 50 });
+            const far = dep[50 * w + u] / 65535;
+            const pos = persp ? cameraPoint(cam, u + 0.5, 50.5, far) : [u + 0.5, 50.5, (1 - far) * 75];
+            const vl = Math.hypot(...pos);
+            return shadePixel([100, 100, 100, 255], [0, 0, 1], pos, [{ ...light, ...lm, rgbLin: kelvinToRgb(5500) }], { original: 100, ambient: 10, shadows: 0 }, null, null, null, 1, persp ? pos.map((c) => -c / vl) : null)[0];
+        };
+        const pNear = shadeAt(60, true), pFar = shadeAt(90, true), oNear = shadeAt(60, false), oFar = shadeAt(90, false);
+        want(pNear - pFar > 10, `perspective: the near side lit more than the far side (${pNear} vs ${pFar})`);
+        want(pNear - pFar > oNear - oFar, `more than from above (${pNear - pFar} vs ${oNear - oFar})`);
+    }
+    want(relightPerspOf({ perspective: false }, { maps: { depth: D, points: P } }) === null, "the switch off: from above");
+    want(relightPerspOf({ perspective: true }, { maps: { depth: D } }) === null, "no points: from above");
+
+    assert.deepEqual(fails, [], "suite 29:" + String.fromCharCode(10) + "    " + fails.join(String.fromCharCode(10) + "    "));
+    console.log("  PASS 29: perspective takes the camera from the point map, puts the lights on their rays and lights the near side more");
+}
+
+    console.log("\nALL 29 RELIGHT TESTS PASSED CLEANLY!");
     console.log("PASS");
 }
 

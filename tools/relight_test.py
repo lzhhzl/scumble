@@ -1834,6 +1834,43 @@ JS = r"""
         await settle(ed);
     }
 
+    // Case pp (phase 2): perspective. With a point map of a known camera in the document (the depth step's near left at
+    // 2 m, its far right at 6 m), a new relight layer starts in perspective, GL and CPU agree, and a light near the
+    // camera lights the near left more than the far right, more than the relief seen from above does
+    {
+        const { packPoints } = await import("./editor/inpaint_surface.js");
+        const pw = Mw, ph = Mh, f = 120;
+        const pts = new Float32Array(pw * ph * 3), mask = new Float32Array(pw * ph).fill(1);
+        for (let v = 0; v < ph; v++) for (let u = 0; u < pw; u++) {
+            const Z = u < 75 ? 2 : 6, i = v * pw + u;
+            pts[3 * i] = (u + 0.5 - pw / 2) * Z / f; pts[3 * i + 1] = (v + 0.5 - ph / 2) * Z / f; pts[3 * i + 2] = Z;
+        }
+        const pk = packPoints(pts, mask, pw, ph);
+        const pointsMap = makeMap("points", pw, ph, pk.data, [W, 0, 0, H, 0, 0], { frame: "camera", ...pk.meta }, null, "rgb16");
+        check("pp: the point map installed", (await ed.setMap("points", pointsMap, { label: "Surface maps" })) === true && !!(ed.maps && ed.maps.points));
+        const cam = RL.relightCamera(ed.maps.depth, ed.maps.points);
+        check("pp: the camera is fitted from the gate's maps", !!cam, cam);
+        notes.pp = cam ? { alpha: cam.alpha, beta: cam.beta, F: cam.F, S: cam.S, zNear: RL.cameraZ(cam, 10000 / 65535), zFar: RL.cameraZ(cam, 50000 / 65535) } : null;
+
+        const added = await commands.run("add_filter", { type: "relight" });
+        const fxN = ed.layers.find((l) => l.id === added.id);
+        check("pp: a new relight layer starts in perspective when the points are there", !!fxN && fxN.params.perspective === true, fxN && fxN.params.perspective);
+        if (fxN) await commands.run("remove_layer", { layer: fxN.id });
+
+        const light = { id: "light_1", type: "point", x: 300, y: 200, dist: -80, intensity: 120, color: 5500, diffusion: 30, range: 60, specular: 40, on: true };
+        const pP = { lights: [light], original: 100, ambient: 10, shadows: 0, ao: 0, perspective: true };
+        const infoP = { ...ed.filterInfo(fx, { scale: 1, origin: [0, 0], full: [W, H], forRun: true }), maps: ed.maps, relight: fx._relight };
+        glVsCpu("pp: perspective GL vs CPU", "relight", base, pP, infoP, { max: 2, over2Pct: 0.2, mean: 1.0 });
+        const cpuP = F.applyFilter("relight", base, pP, { ...infoP, cpu: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        const cpuO = F.applyFilter("relight", base, { ...pP, perspective: false }, { ...infoP, cpu: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        const at = (d, x, y) => d[(y * W + x) * 4];
+        notes.pp.lit = { persp: [at(cpuP, 240, 200), at(cpuP, 360, 200)], above: [at(cpuO, 240, 200), at(cpuO, 360, 200)] };
+        check("pp: in perspective the near left is lit more than the far right", at(cpuP, 240, 200) - at(cpuP, 360, 200) > 10, notes.pp.lit);
+        check("pp: more than from above", at(cpuP, 240, 200) - at(cpuP, 360, 200) > at(cpuO, 240, 200) - at(cpuO, 360, 200), notes.pp.lit);
+        await ed.setMap("points", null, { label: "Surface maps" });
+        check("pp: the point map removed again", !(ed.maps && ed.maps.points));
+    }
+
     // Case sh (the user, 2026-10-13): the highlight shoulder. A strong light on a bright gradient rolls off towards white
     // in both twins instead of a plateau at 255 (at 8213449 the picture plus the light clipped hard: 113,988 of the
     // 240,000 pixels at 255; with the shoulder none, the brightest 254).

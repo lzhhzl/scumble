@@ -389,6 +389,122 @@ export function goboLayerAxes(sx, sy, sz) {
     return [ux, uy, uz, uy * sz - uz * sy, uz * sx - ux * sz, ux * sy - uy * sx];
 }
 
+// ---- perspective (relight phase 2) -----------------------------------------------------------------------------------
+// With the switch `perspective` and MoGe-2's point map in the document (Image > Surface Maps), relight places every
+// pixel and every light in metres in front of a camera, instead of on the depth map's relief seen straight from above:
+// a pixel at (u, v) lies at ((u - cx) / F, (v - cy) / F, -1) * Z (x right, y down, z towards the viewer, as the
+// normals), F the point map's focal length and (cx, cy) its centre on the picture, and Z from the depth map by the
+// line 1 / Z = alpha + beta * far fitted to the point map's own distances. A point, spot or its aim lies on the ray
+// through its handle, Close/Far moving it along that ray (-30: 30 % of the way from the surface there to the camera),
+// so the handle stays where the light is seen; its Range is in a scale of the scene's size (the picture's width at the
+// middle distance). A sun keeps its direction. Gloss looks back at the camera, not straight down. The shadows and the
+// Occlusion still come from the depth map's relief (the march stays on the height field).
+
+/** The fewest point-map samples the camera's fit takes. */
+export const RELIGHT_CAMERA_MIN = 32;
+
+const CAMERAS = new WeakMap();   // depth map -> { key, cam }
+
+/**
+ * The camera relight's perspective works in, from the depth map `D` and MoGe-2's point map `P` (rgb16, meta lo, hi,
+ * f): `M` and `o` take a depth-map pixel (mx, my) to ((u - cx) / F, (v - cy) / F), `alpha` and `beta` give 1 / Z from
+ * the depth map's far value, `zmax` caps Z (the sky), `S` the scene's size (the Range's unit, metres). Null without
+ * the maps, with too few points, or when the fit does not say "farther is farther" (beta >= 0). Cached per depth map.
+ */
+export function relightCamera(D, P) {
+    if (!D || !D.data || !P || !P.data || !P.meta || !(P.meta.f > 0) || !Array.isArray(P.meta.lo) || !Array.isArray(P.meta.hi)) return null;
+    const key = `${relightMapKey(D)}|${relightMapKey(P)}|${P.w}x${P.h}|${P.meta.f}`;
+    const hit = CAMERAS.get(D);
+    if (hit && hit.key === key) return hit.cam;
+    const cam = fitCamera(D, P);
+    CAMERAS.set(D, { key, cam });
+    return cam;
+}
+
+function fitCamera(D, P) {
+    const pxf = P.xf || [P.w, 0, 0, P.h, 0, 0];
+    const z0 = P.meta.lo[2], zs = (P.meta.hi[2] - P.meta.lo[2]) / 65535;
+    const step = Math.max(1, Math.floor(Math.max(P.w, P.h) / 64));
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    const zsList = [];
+    for (let v = Math.floor(step / 2); v < P.h; v += step) {
+        for (let u = Math.floor(step / 2); u < P.w; u += step) {
+            const i = (v * P.w + u) * 3;
+            if (P.data[i] === 0 && P.data[i + 1] === 0 && P.data[i + 2] === 0) continue;   // a point the mask dropped
+            const Z = z0 + P.data[i + 2] * zs;
+            if (!(Z > 0)) continue;
+            const qu = (u + 0.5) / P.w, qv = (v + 0.5) / P.h;
+            const far = sampleMap(D, pxf[0] * qu + pxf[2] * qv + pxf[4], pxf[1] * qu + pxf[3] * qv + pxf[5]);
+            const y = 1 / Z;
+            n++; sx += far; sy += y; sxx += far * far; sxy += far * y;
+            zsList.push(Z);
+        }
+    }
+    if (n < RELIGHT_CAMERA_MIN) return null;
+    const den = n * sxx - sx * sx;
+    if (!(Math.abs(den) > 1e-12)) return null;
+    const beta = (n * sxy - sx * sy) / den, alpha = (sy - beta * sx) / n;
+    if (!(beta < 0) || !Number.isFinite(alpha)) return null;
+    zsList.sort((a, b) => a - b);
+    const zmed = zsList[Math.floor(zsList.length / 2)];
+    // the point map's focal length and centre on the picture (packPoints: the principal point at the map's centre)
+    const colU = Math.hypot(pxf[0], pxf[1]), colV = Math.hypot(pxf[2], pxf[3]);
+    const F = P.meta.f * colU / P.w;
+    const cx = pxf[0] * 0.5 + pxf[2] * 0.5 + pxf[4], cy = pxf[1] * 0.5 + pxf[3] * 0.5 + pxf[5];
+    // a depth-map pixel to the picture, then to the camera's normalised coordinates
+    const dxf = D.xf || [D.w, 0, 0, D.h, 0, 0];
+    const M = [dxf[0] / (D.w * F), dxf[2] / (D.h * F), dxf[1] / (D.w * F), dxf[3] / (D.h * F)];
+    const o = [(dxf[4] - cx) / F, (dxf[5] - cy) / F];
+    return { M, o, alpha, beta, zmax: 4 * P.meta.hi[2], S: zmed * Math.max(colU, colV) / F, F, cx, cy, zmed };
+}
+
+/** Z at a depth map's far value (relightCamera's line, capped at zmax). */
+export function cameraZ(cam, far) {
+    return 1 / Math.max(cam.alpha + cam.beta * far, 1 / cam.zmax);
+}
+
+/**
+ * A depth-map pixel's place in metres (towards the viewer as +z), at its far value.
+ * @returns {[number, number, number]}
+ */
+export function cameraPoint(cam, mx, my, far) {
+    const Z = cameraZ(cam, far);
+    return [(cam.M[0] * mx + cam.M[1] * my + cam.o[0]) * Z, (cam.M[2] * mx + cam.M[3] * my + cam.o[1]) * Z, -Z];
+}
+
+/** Whether a relight layer lights in perspective: its switch on and a camera from the document's maps. */
+export function relightPerspOf(params, info) {
+    if (!params || !params.perspective || !info || !info.maps) return null;
+    return relightCamera(info.maps.depth, info.maps.points);
+}
+
+/**
+ * A light in perspective: lightToMap's answer with the position (mx, my, mz = lz), the Range and a spot's aim in
+ * metres (a sun keeps its direction). The handle's place on the picture through the depth map's pixel frame.
+ */
+export function lightToCamera(light, map, cam, params = null) {
+    const lm = lightToMap(light, map, params);
+    if (light.type === "sun" || !cam) return lm;
+    const toPx = (x, y) => {
+        if (!map || !map.xf) return [x, y];
+        const m = passToMap(map, 1);
+        return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    };
+    const dist = Number.isFinite(light.dist) ? Number(light.dist) : -30;
+    const [hx, hy] = toPx(Number(light.x) || 0, Number(light.y) || 0);
+    const Zs = cameraZ(cam, sampleMap(map, light.x, light.y));
+    const k = Math.max(0.02, 1 + dist / 100);
+    const nx = cam.M[0] * hx + cam.M[1] * hy + cam.o[0], ny = cam.M[2] * hx + cam.M[3] * hy + cam.o[1];
+    const ZL = Zs * k;
+    const out = { ...lm, mx: nx * ZL, my: ny * ZL, mz: -ZL, lz: -ZL, rangeInMapPixels: (Math.max(1, Number.isFinite(light.range) ? Number(light.range) : 50) / 100) * cam.S };
+    if (light.aim && Array.isArray(light.aim)) {
+        const [ax, ay] = toPx(Number(light.aim[0]) || 0, Number(light.aim[1]) || 0);
+        const Za = cameraZ(cam, sampleMap(map, light.aim[0], light.aim[1]));
+        out.aim = [(cam.M[0] * ax + cam.M[1] * ay + cam.o[0]) * Za, (cam.M[2] * ax + cam.M[3] * ay + cam.o[1]) * Za, -Za];
+    }
+    return out;
+}
+
 /**
  * The shader's one texture for the AO map and the gobo atlas (a filter has ten sampler units, relight's maps take the
  * rest): the AO map at the top left, the atlas below it at row `goboY`, each read clamped to its own part. Kept on the
@@ -1093,7 +1209,7 @@ export function relightShoulder(base, x) {
  *   fitted route by the trust of RELIGHT_SURFACE_TRUST
  * @returns {[number, number, number, number]} Output pixel RGBA in 0..255
  */
-export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit = null, visValues = null, surf = null, ao = 1) {
+export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit = null, visValues = null, surf = null, ao = 1, view = null) {
     const sr = Number(srcRgba[0]) / 255.0;
     const sg = Number(srcRgba[1]) / 255.0;
     const sb = Number(srcRgba[2]) / 255.0;
@@ -1230,9 +1346,10 @@ export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit
         let specTerm = 0.0;
         const specularPct = Number.isFinite(l.specular) ? Number(l.specular) : 0;
         if (specularPct > 0 && dotNL > 0) {
-            const hx = dirX;
-            const hy = dirY;
-            const hz = dirZ + 1.0;
+            // towards the viewer: straight up, or back at the camera in perspective (relightPerspOf)
+            const hx = dirX + (view ? view[0] : 0);
+            const hy = dirY + (view ? view[1] : 0);
+            const hz = dirZ + (view ? view[2] : 1.0);
             const hLen = Math.hypot(hx, hy, hz);
             if (hLen > 1e-6) {
                 const ndh = Math.max(0.0, (nx * hx + ny * hy + nz * hz) / hLen);
@@ -1854,8 +1971,9 @@ export function applyRelight(src, params, info = {}) {
 
     const fit = (info && (info.wholeStats?.fit || info.stats?.fit || cache?.fit)) || { l0: [0, 0, 1], ka: 1.0, kd: 0.0 };
     const goboAtlas = cache && cache.gobo && cache.gobo.data ? cache.gobo : null;
+    const cam = relightPerspOf(p, info);
     const mappedLights = lightsList.map((l, i) => ({
-        ...l, ...lightToMap(l, map, { depth_scale: depthScale }), rgbLin: kelvinToRgb(l.color),
+        ...l, ...(cam ? lightToCamera(l, map, cam, { depth_scale: depthScale }) : lightToMap(l, map, { depth_scale: depthScale })), rgbLin: kelvinToRgb(l.color),
         ...(l && l.gobo === "layer" && goboAtlas && goboAtlas.cells && goboAtlas.cells[i] ? { goboAtlas, goboCell: i } : {}),
     }));
     const scaleVisX = visW / map.w;
@@ -1985,7 +2103,15 @@ export function applyRelight(src, params, info = {}) {
                 rgb16Bilinear(RM.data, RM.w, RM.h, msR[0] * px_x + msR[2] * py + msR[4], msR[1] * px_x + msR[3] * py + msR[5], surf.r);
                 surf.s[0] *= sScaleS; surf.s[1] *= sScaleS; surf.s[2] *= sScaleS;
             }
-            const outRgba = shadePixel([sr, sg, sb, sa], [nx, ny, nz], [mx, my, (1.0 - far) * scaleZ], mappedLights, p, fit, vVals, surf, aoV / 255.0);
+            /** @type {[number, number, number]} */
+            let pos = [mx, my, (1.0 - far) * scaleZ];
+            let view = null;
+            if (cam) {
+                pos = cameraPoint(cam, mx, my, far);
+                const vl = Math.hypot(pos[0], pos[1], pos[2]) || 1;
+                view = [-pos[0] / vl, -pos[1] / vl, -pos[2] / vl];
+            }
+            const outRgba = shadePixel([sr, sg, sb, sa], [nx, ny, nz], pos, mappedLights, p, fit, vVals, surf, aoV / 255.0, view);
             px[idx] = outRgba[0];
             px[idx + 1] = outRgba[1];
             px[idx + 2] = outRgba[2];
@@ -2022,6 +2148,7 @@ float rl_linearToSrgb(float c) {
 vec3 rl_linearToSrgb(vec3 c) {
     return vec3(rl_linearToSrgb(c.r), rl_linearToSrgb(c.g), rl_linearToSrgb(c.b));
 }
+vec3 rl_view = vec3(0.0, 0.0, 1.0);   // towards the viewer: straight up, or back at the camera in perspective
 float rl_shoulder(float base, float x) {
     float k = max(0.8, base);
     if (!(x > k)) return x;
@@ -2054,7 +2181,7 @@ vec3 rl_evalLight(
         vec3 d = l_pos.xyz - mpos;
         float dist = length(d);
         if (dist > 1e-6) dir = d / dist; else dir = vec3(0.0, 0.0, 1.0);
-        float r = max(1.0, l_pos.w);
+        float r = max(1e-6, l_pos.w);   // in metres in perspective
         att = 1.0 / (1.0 + (dist * dist) / (r * r));
     }
 
@@ -2064,7 +2191,7 @@ vec3 rl_evalLight(
 
     float specTerm = 0.0;
     if (l_spec > 0.0 && dotNL > 0.0) {
-        vec3 h = normalize(dir + vec3(0.0, 0.0, 1.0));
+        vec3 h = normalize(dir + rl_view);
         float ndh = max(0.0, dot(normal, h));
         float power = 16.0 + 48.0 * l_spec;
         specTerm = l_spec * pow(ndh, power);
@@ -2228,6 +2355,13 @@ vec4 shade(vec4 c, vec2 uv) {
     }
 
     vec3 mpos = vec3(mpx.x, mpx.y, (1.0 - far) * u_depth_scale);
+    rl_view = vec3(0.0, 0.0, 1.0);
+    if (u_cam2.y > 0.5) {
+        // perspective (cameraPoint): Z from the fitted line, the pixel's ray through the camera's normalised coordinates
+        float Z = 1.0 / max(u_cam1.z + u_cam1.w * far, u_cam2.x);
+        mpos = vec3((dot(u_cam0.xy, mpx) + u_cam1.x) * Z, (dot(u_cam0.zw, mpx) + u_cam1.y) * Z, -Z);
+        rl_view = normalize(-mpos);
+    }
 
     vec3 pLin = rl_srgbToLinear(c.rgb);
 
@@ -2301,6 +2435,9 @@ export function registerRelightGL() {
             u_vis: "sampler2D",
             u_aux: "sampler2D",
             u_auxAo: "vec4",
+            u_cam0: "vec4",
+            u_cam1: "vec4",
+            u_cam2: "vec2",
             u_fit: "vec4",
             u_kd: "float",
             u_l0_pos: "vec4",
@@ -2383,11 +2520,12 @@ export function registerRelightGL() {
             // a layer gobo is 5 + its cell, where the atlas holds the cell; else no pattern
             const goboAtlas = cache && cache.gobo && cache.gobo.data ? cache.gobo : null;
             const aux = relightAux(cache, aoObj, goboAtlas);
+            const cam = relightPerspOf(p, info);
 
             for (let i = 0; i < 4; i++) {
                 const l = lightsList[i];
                 if (l && l.on) {
-                    const lm = lightToMap(l, map, { depth_scale: depthScale });
+                    const lm = cam ? lightToCamera(l, map, cam, { depth_scale: depthScale }) : lightToMap(l, map, { depth_scale: depthScale });
                     const lx = lm.mx, ly = lm.my, lz = lm.mz;
                     const rInMap = lm.rangeInMapPixels;
                     lPositions.push([lx, ly, lz, rInMap]);
@@ -2451,6 +2589,9 @@ export function registerRelightGL() {
                 u_vis: visSampler,
                 u_aux: aux ? { data: aux.data, width: aux.w, height: aux.h, channels: 4, linear: true, static: true, key: "relight:aux:" + aux.key } : DUMMY_VIS,
                 u_auxAo: [aoObj ? aoObj.w : 0, aoObj ? aoObj.h : 0, aoObj ? relightAoStrength(p) : 0, aux ? aux.goboY : 0],
+                u_cam0: cam ? cam.M : [0, 0, 0, 0],
+                u_cam1: cam ? [cam.o[0], cam.o[1], cam.alpha, cam.beta] : [0, 0, 0, 0],
+                u_cam2: cam ? [1 / cam.zmax, 1] : [0, 0],
                 u_fit: [fit.l0[0], fit.l0[1], fit.l0[2], fit.ka],
                 u_kd: fit.kd,
                 u_l0_pos: lPositions[0],

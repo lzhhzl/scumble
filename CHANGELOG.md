@@ -12,6 +12,12 @@ the section for its version; `docs/` and the commit history hold the technical d
   across its beam, like a slide in a projector. White lets the light through, black and transparent stop it, so a
   painted window, leaves cut from a photo or a logo become the pattern of the light. Hide the layer to see only the
   light; a change to the layer shows in the light at once. In the relight command: `gobo: "layer"` with `gobo_layer`.
+- **Relight: Perspective.** With the surface maps computed (*Image › Surface Maps*), a relight layer can place the
+  picture and its lights in metres in front of the camera the maps measured, instead of on the relief seen straight from
+  above: a light near the camera lights what is near more than what is far, its *Range* is in the scene's size, *Close/Far*
+  moves it along its line of sight (its handle stays where the light is seen), and *Gloss* looks back at the camera. A new
+  relight layer has it on when the maps are there; a layer saved before keeps its look. The shadows and the Occlusion still
+  come from the depth map's relief. In the relight command: `perspective`.
 - **New commands for agents and the assistant:** `crop_info` (what the next Generate sends: the crop, its edge, the
   emitted size, where each reference goes), `read_pixels` (the colour at a point, or a box's values, mean, range and
   histogram, of the picture or one layer), `read_manual` (the manual's chapters, one chapter, or a search),

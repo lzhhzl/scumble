@@ -1326,9 +1326,12 @@ export const FILTERS = {
             // (B - R) / S and keeps its reflections, in place of the colour fitted from the depth map's light, and its
             // facing comes from MoGe-2's normals when the document has them (the shadows still from the depth map)
             { key: "surface", label: "Surface maps", type: "bool", default: false, surfaceOnly: true, title: "Light the picture's own colour from its surface maps (Image › Surface Maps), keep its reflections and take the surfaces' facing from their normals, in place of the colour and the facing estimated from the depth map (the shadows still come from it). Off, or without the maps, relight works as before." },
+            // phase 2: perspective from MoGe-2's point map (inpaint_relight.js relightCamera); a new layer has it on when
+            // the point map is there, a layer saved before keeps the relief seen from above
+            { key: "perspective", label: "Perspective", type: "bool", default: false, surfaceOnly: true, title: "Place the picture and the lights in metres in front of the camera the surface maps measured (Image › Surface Maps): a light near the camera lights the near things more than the far ones, its Range is in the scene's size, and Close/Far moves it along its line of sight. The shadows still come from the depth map's relief. Without the surface maps' points the relief is seen straight from above, as before." },
             { key: "route", type: "custom", default: "app" },
         ],
-        maps: (p) => (p && p.surface ? ["depth", "shading", "residual", "normals"] : ["depth"]),
+        maps: (p) => [...(p && p.surface ? ["depth", "shading", "residual", "normals"] : ["depth"]), ...(p && p.perspective ? ["points"] : [])],
         wholeStats: relightStats,
         wholeStatsSize: 256,
         wholeStatsParams: ["depth_scale", "sigma"],   // what the fit reads of the layer's own parameters: a light drag keeps it
