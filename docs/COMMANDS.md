@@ -645,12 +645,14 @@ Relight the picture: edits an existing relight layer or adds a new one. Computes
 |---|---|---|
 | `doc` | integer | document id (default the active tab) |
 | `layer` | string | relight filter layer to edit (default adds a new one) |
-| `lights` | array | array of up to 4 lights [{id, type, x, y, dist, intensity, color, diffusion, on, ...}] |
+| `lights` | array | array of up to 4 lights [{id, type, x, y, dist, intensity, color, diffusion, on, ...}]; a spot takes aim [x, y], cone, edge and gobo: none, blinds, window, leaves, stripes, or layer with gobo_layer (a layer id: that layer's picture projected across the cone, white lets the light through, black and transparent stop it) |
 | `preset` | string | one of the Relight panel's light presets, its lights placed on this picture (not together with lights): studio_portrait (Studio portrait), warm_sunset (Warm sunset), cyberpunk_neon (Cyberpunk neon), rembrandt (Rembrandt), soft_window (Soft window), dramatic_rim (Dramatic rim), golden_hour (Golden hour), film_noir (Film noir) (one of `studio_portrait`, `warm_sunset`, `cyberpunk_neon`, `rembrandt`, `soft_window`, `dramatic_rim`, `golden_hour`, `film_noir`) |
 | `original` | number | original light strength 0..100 % (default 100) |
 | `ambient` | number | ambient light 0..100 % (default 15) |
 | `depth_scale` | number | depth scale 5..200 % (default 50) |
 | `shadows` | number | shadow strength 0..100 % (default 60) |
+| `perspective` | boolean | route 'app': place the picture and the lights in metres in front of the camera the surface maps measured (MoGe-2's points: surface_maps first); a new layer has it on when they are there. The shadows still come from the depth map's relief |
+| `ao` | number | route 'app': Occlusion 0..100 %, the added light and the Ambient fill darkened where the depth map closes the picture in (creases, corners, the ground beside an object); a new layer starts at 50, a layer saved before it at 0 |
 | `surface` | boolean | route 'app': light the picture's own colour from Deep paint's surface maps (surface_maps) and keep its reflections, in place of the colour estimated from the depth map; a new layer has it on when the maps are there. Refused true without the maps |
 | `route` | string | relight route: 'app' (the in-app filter), 'magnific', 'fal-iclight', 'fal-bria', 'comfycloud' or 'comfyui' (a generative route renders now). Omitted: a new layer is 'app', an edited layer keeps its route and nothing renders |
 | `prompt` | string | additional prompt text for generative routes |
