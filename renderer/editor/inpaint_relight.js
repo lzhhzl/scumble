@@ -8,7 +8,7 @@ import { snapField, snapParams, u16At, snapRgb, SNAP_GLSL } from "./inpaint_edge
 import { sstep } from "./inpaint_weights.js";
 import { registerGLFilter } from "./inpaint_filters_gl.js";
 import { bilinearResize } from "./inpaint_depth.js";
-import { heightNormals, shadowMarch, boxBlurs } from "./px/kernels.js";
+import { heightNormals, shadowMarch, boxBlurs, horizonAo } from "./px/kernels.js";
 import { CancelledError } from "./inpaint_pool.js";
 import { RGB16_GLSL, rgb16Bilinear, rgb16Views } from "./inpaint_surfacefx.js";
 
@@ -1025,7 +1025,7 @@ export function relightShoulder(base, x) {
  *   fitted route by the trust of RELIGHT_SURFACE_TRUST
  * @returns {[number, number, number, number]} Output pixel RGBA in 0..255
  */
-export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit = null, visValues = null, surf = null) {
+export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit = null, visValues = null, surf = null, ao = 1) {
     const sr = Number(srcRgba[0]) / 255.0;
     const sg = Number(srcRgba[1]) / 255.0;
     const sb = Number(srcRgba[2]) / 255.0;
@@ -1254,7 +1254,10 @@ export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit
     }
 
     const o = origPct / 100.0;
-    const ambient = (Number.isFinite(params?.ambient) ? Number(params?.ambient) : 15) / 100.0;
+    // the Occlusion (phase 2): the added light and the Ambient fill, never the picture's own light (relightAoStrength)
+    const aoT = 1.0 - relightAoStrength(params) * (1.0 - (Number.isFinite(ao) ? ao : 1));
+    lsumR *= aoT; lsumG *= aoT; lsumB *= aoT;
+    const ambient = ((Number.isFinite(params?.ambient) ? Number(params?.ambient) : 15) / 100.0) * aoT;
 
     if (params?.mode === 1) {
         let lmR = lsumR + ambient;
@@ -1599,6 +1602,72 @@ export function relightVisCurrent(vis, lights, depthScale, mapKey, quick) {
 /** The shadow map of a layer whose shadows are at 0: all lit (the shading does not read it then). */
 const LIT_VIS = { data: new Uint8Array([255, 255, 255, 255]), w: 1, h: 1, keys: null, seq: 0, lit: true };
 
+// ---- horizon AO (relight phase 2) -------------------------------------------------------------------------------------
+// The Occlusion slider (`ao`, 0..100; a layer saved without it reads 0, a new one starts at 50): the added light and the
+// Ambient fill are darkened where the height field closes a pixel in (creases, corners, the ground beside an object),
+// never the picture's own light, which holds its occlusion already. The map is made at RELIGHT_AO_LONG on its long side
+// (the occlusion is soft, and a full 4096 map costs 16 times as much), from the depth map at that size, and read through
+// the same edge snap as the shadows, so it stays on its side of a depth edge.
+
+/** The AO map's long side at most. */
+export const RELIGHT_AO_LONG = 1024;
+
+/** A relight layer's Occlusion as a fraction (0 when unset: a layer saved before phase 2 keeps its look). */
+export function relightAoStrength(params) {
+    const v = Number(params?.ao);
+    return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : 0;
+}
+
+/** What the AO map of `map` at relief `depthScale` is made with: its size, the height scale and radius in its pixels. */
+export function relightAoArgs(map, depthScale) {
+    const long = Math.max(1, map.w, map.h), k = Math.min(1, RELIGHT_AO_LONG / long);
+    const w = Math.max(1, Math.round(map.w * k)), h = Math.max(1, Math.round(map.h * k));
+    const aoLong = Math.max(w, h);
+    return { w, h, scale: (depthScale / 100) * aoLong, radius: Math.max(2, 0.04 * aoLong), dirs: 8, steps: 12 };
+}
+
+/** The depth map at the AO map's size (nearest, as the quick march's): the map's own data when it is that size. */
+export function relightAoDepth(map, w, h) {
+    if (map.w === w && map.h === h) return map.data;
+    const dst = new Uint16Array(w * h);
+    for (let dy = 0; dy < h; dy++) {
+        const sRow = Math.min(map.h - 1, Math.floor(((dy + 0.5) / h) * map.h)) * map.w, dRow = dy * w;
+        for (let dx = 0; dx < w; dx++) dst[dRow + dx] = map.data[sRow + Math.min(map.w - 1, Math.floor(((dx + 0.5) / w) * map.w))];
+    }
+    return dst;
+}
+
+/** The key an AO map is made under: the depth map's data and place, and the relief. */
+export function relightAoKey(map, depthScale) {
+    return `${relightMapKey(map)}:${depthScale}`;
+}
+
+/** The kernel's u8 answer as the RGBA8 texture the shader and the CPU twin read (R = G = B = A = the value). */
+export function aoToRgba(u8) {
+    const out = new Uint8Array(u8.length * 4);
+    for (let i = 0; i < u8.length; i++) { const v = u8[i], j = i * 4; out[j] = v; out[j + 1] = v; out[j + 2] = v; out[j + 3] = v; }
+    return out;
+}
+
+/** The AO map `map` at relief `depthScale` (a pure function of them: what the worker job computes too). */
+export function computeRelightAo(map, depthScale) {
+    const a = relightAoArgs(map, depthScale);
+    const u8 = horizonAo(relightAoDepth(map, a.w, a.h), a.w, a.h, a.scale, a.radius, a.dirs, a.steps);
+    return { data: aoToRgba(u8), w: a.w, h: a.h, key: relightAoKey(map, depthScale) };
+}
+
+/**
+ * The AO map the shading reads: the layer's when made for the depth map and relief as they are; for the view a map made
+ * before (the relief slider moved, the new one is on its way) rather than none; null when the layer's Occlusion is 0 or
+ * there is none yet (a run's CPU twin then makes it, `applyRelight`).
+ */
+export function pickAo(cache, info, params, map) {
+    if (!(relightAoStrength(params) > 0) || !map) return null;
+    const ao = cache && cache.ao && cache.ao.data ? cache.ao : null;
+    if (ao && ao.key === relightAoKey(map, relightDepthScale(params))) return ao;
+    return info?.forRun ? null : ao;
+}
+
 /**
  * The shadow map the shading reads (docs/PLAN_RELIGHT_FIXES.md F2.5). The full map when it was computed for the current
  * lights. A run (`info.forRun`) never reads the quick one: it reads the full map, which its reader waited for
@@ -1694,6 +1763,15 @@ export function applyRelight(src, params, info = {}) {
         visData = vd;
     }
 
+    // the AO map (phase 2): the layer's, else made here once (and kept on the layer, as the worker job would)
+    let aoObj = pickAo(cache, info, p, map);
+    if (!aoObj && relightAoStrength(p) > 0) {
+        aoObj = computeRelightAo(map, relightDepthScale(p));
+        if (cache) cache.ao = aoObj;
+    }
+    const aoData = aoObj ? aoObj.data : null, aoW = aoObj ? aoObj.w : 1, aoH = aoObj ? aoObj.h : 1;
+    const scaleAoX = aoW / map.w, scaleAoY = aoH / map.h;
+
     const fit = (info && (info.wholeStats?.fit || info.stats?.fit || cache?.fit)) || { l0: [0, 0, 1], ka: 1.0, kd: 0.0 };
     const mappedLights = lightsList.map((l) => ({ ...l, ...lightToMap(l, map, { depth_scale: depthScale }), rgbLin: kelvinToRgb(l.color) }));
     const scaleVisX = visW / map.w;
@@ -1723,6 +1801,7 @@ export function applyRelight(src, params, info = {}) {
             const far = snapField(map, guide, mx, my, sr / 255.0, sg / 255.0, sb / 255.0, sigmaR, tau);
             let nRgba = sampleRgbaBilinear(normalsData, map.w, map.h, mx, my);
             let vRgba = sampleRgbaBilinear(visData, visW, visH, mx * scaleVisX, my * scaleVisY);
+            let aoV = aoData ? sampleRgbaBilinear(aoData, aoW, aoH, mx * scaleAoX, my * scaleAoY)[0] : 255;
 
             if (sigmaR > 0 && guide) {
                 const qx = mx - 0.5;
@@ -1746,7 +1825,7 @@ export function applyRelight(src, params, info = {}) {
                     const gh = guide.h || map.h;
                     let sw = 0.0;
                     let sdN0 = 0.0, sdN1 = 0.0, sdN2 = 0.0, sdN3 = 0.0;
-                    let sdV0 = 0.0, sdV1 = 0.0, sdV2 = 0.0, sdV3 = 0.0;
+                    let sdV0 = 0.0, sdV1 = 0.0, sdV2 = 0.0, sdV3 = 0.0, sdA = 0.0;
                     const inv = 0.5 / (sigmaR * sigmaR);
 
                     for (let j = -1; j <= 2; j++) {
@@ -1779,6 +1858,11 @@ export function applyRelight(src, params, info = {}) {
                             sdV1 += w * visData[offVis + 1];
                             sdV2 += w * visData[offVis + 2];
                             sdV3 += w * visData[offVis + 3];
+                            if (aoData) {
+                                const clpAx = Math.max(0, Math.min(aoW - 1, Math.floor(pX * scaleAoX)));
+                                const clpAy = Math.max(0, Math.min(aoH - 1, Math.floor(pY * scaleAoY)));
+                                sdA += w * aoData[(clpAy * aoW + clpAx) * 4];
+                            }
                         }
                     }
 
@@ -1796,6 +1880,7 @@ export function applyRelight(src, params, info = {}) {
                             vRgba[2] + (sdV2 * invSw - vRgba[2]) * k,
                             vRgba[3] + (sdV3 * invSw - vRgba[3]) * k,
                         ];
+                        if (aoData) aoV += (sdA * invSw - aoV) * k;
                     }
                 }
             }
@@ -1816,7 +1901,7 @@ export function applyRelight(src, params, info = {}) {
                 rgb16Bilinear(RM.data, RM.w, RM.h, msR[0] * px_x + msR[2] * py + msR[4], msR[1] * px_x + msR[3] * py + msR[5], surf.r);
                 surf.s[0] *= sScaleS; surf.s[1] *= sScaleS; surf.s[2] *= sScaleS;
             }
-            const outRgba = shadePixel([sr, sg, sb, sa], [nx, ny, nz], [mx, my, (1.0 - far) * scaleZ], mappedLights, p, fit, vVals, surf);
+            const outRgba = shadePixel([sr, sg, sb, sa], [nx, ny, nz], [mx, my, (1.0 - far) * scaleZ], mappedLights, p, fit, vVals, surf, aoV / 255.0);
             px[idx] = outRgba[0];
             px[idx + 1] = outRgba[1];
             px[idx + 2] = outRgba[2];
@@ -1966,12 +2051,15 @@ vec4 shade(vec4 c, vec2 uv) {
 
     ivec2 normSize = textureSize(u_normals, 0);
     ivec2 visSize = textureSize(u_vis, 0);
+    ivec2 aoSize = textureSize(u_ao, 0);
+    float ao = 1.0;
 
     if (normSize.x > 1 && normSize.y > 1) {
         vec2 suv_map = mpx / vec2(normSize);
         vec4 nTex = texture(u_normals, suv_map);
         vec2 suv_vis = suv_map;
         vec4 vTex = visSize.x > 1 ? texture(u_vis, suv_vis) : vec4(1.0);
+        float aTex = aoSize.x > 1 ? texture(u_ao, suv_map).r : 1.0;
 
         if (u_snap.x > 0.0) {
             vec2 q = mpx - 0.5;
@@ -1989,6 +2077,7 @@ vec4 shade(vec4 c, vec2 uv) {
                 float sw = 0.0;
                 vec4 sdN = vec4(0.0);
                 vec4 sdV = vec4(0.0);
+                float sdA = 0.0;
                 float inv = 0.5 / (u_snap.x * u_snap.x);
                 for (int j = -1; j <= 2; j++) {
                     for (int i = -1; i <= 2; i++) {
@@ -2001,11 +2090,14 @@ vec4 shade(vec4 c, vec2 uv) {
                         ivec2 clpV = clamp(ivec2(floor(vec2(p) * (vec2(visSize) / vec2(normSize)))), ivec2(0), visSize - 1);
                         sdN += w * texelFetch(u_normals, clpN, 0);
                         sdV += w * texelFetch(u_vis, clpV, 0);
+                        ivec2 clpA = clamp(ivec2(floor(vec2(p) * (vec2(aoSize) / vec2(normSize)))), ivec2(0), aoSize - 1);
+                        sdA += w * texelFetch(u_ao, clpA, 0).r;
                     }
                 }
                 if (sw > 1e-6) {
                     nTex = mix(nTex, sdN / sw, k);
                     vTex = mix(vTex, sdV / sw, k);
+                    if (aoSize.x > 1) aTex = mix(aTex, sdA / sw, k);
                 }
             }
         }
@@ -2014,6 +2106,7 @@ vec4 shade(vec4 c, vec2 uv) {
         float nLen = length(nRaw);
         normal = nLen > 1e-5 ? nRaw / nLen : vec3(0.0, 0.0, 1.0);
         vis = vTex;
+        ao = aTex;
     }
     if (u_mnOn == 1) {
         // MoGe-2's normal (SP6): its frame into the depth map's, z towards the viewer
@@ -2072,14 +2165,19 @@ vec4 shade(vec4 c, vec2 uv) {
     lsum += rl_evalLight(u_l2_pos, u_l2_col, u_l2_cone, u_l2_edge, u_lkind.z, u_lmask.z, u_lspec.z, u_lgobo.z, vis.b, normal, mpos);
     lsum += rl_evalLight(u_l3_pos, u_l3_col, u_l3_cone, u_l3_edge, u_lkind.w, u_lmask.w, u_lspec.w, u_lgobo.w, vis.a, normal, mpos);
 
+    // the Occlusion (phase 2): the added light and the Ambient fill (shadePixel's aoT)
+    float aoT = 1.0 - u_aoStr * (1.0 - ao);
+    lsum *= aoT;
+    float amb = u_ambient * aoT;
+
     if (u_mode == 1) {
-        vec3 lm = lsum + vec3(u_ambient);
+        vec3 lm = lsum + vec3(amb);
         return vec4(rl_linearToSrgb(lm), 1.0);
     }
 
-    vec3 added = fLin * (vec3((1.0 - u_original) * u_ambient) + lsum);
+    vec3 added = fLin * (vec3((1.0 - u_original) * amb) + lsum);
     vec3 outLin = keepLin + added;
-    vec3 baseLin = min(vec3(1.0), keepLin + fLin * ((1.0 - u_original) * u_ambient));
+    vec3 baseLin = min(vec3(1.0), keepLin + fLin * ((1.0 - u_original) * amb));
     outLin = vec3(rl_shoulder(baseLin.r, outLin.r), rl_shoulder(baseLin.g, outLin.g), rl_shoulder(baseLin.b, outLin.b));
 
     return vec4(rl_linearToSrgb(outLin), c.a);
@@ -2099,6 +2197,8 @@ export function registerRelightGL() {
             u_snap: "vec2",
             u_normals: "sampler2D",
             u_vis: "sampler2D",
+            u_ao: "sampler2D",
+            u_aoStr: "float",
             u_fit: "vec4",
             u_kd: "float",
             u_l0_pos: "vec4",
@@ -2164,6 +2264,9 @@ export function registerRelightGL() {
                 static: true,
                 key: visObj.lit ? "relight:lit" : (isQuick ? "relight:vq:" : "relight:v:") + (visObj.seq || 0) + ":" + (visObj.keys ? visObj.keys.join("_") : ""),
             } : DUMMY_VIS;
+
+            const aoObj = pickAo(cache, info, p, map);
+            const aoSampler = aoObj ? { data: aoObj.data, width: aoObj.w, height: aoObj.h, channels: 4, linear: true, static: true, key: "relight:ao:" + aoObj.key } : DUMMY_VIS;
 
             const fit = (info && (info.wholeStats?.fit || info.stats?.fit || cache?.fit)) || { l0: [0, 0, 1], ka: 1.0, kd: 0.0 };
             const depthScaleMap = (depthScale / 100.0) * (map ? Math.max(map.w, map.h) : 1024);
@@ -2242,6 +2345,8 @@ export function registerRelightGL() {
                 u_snap: snap,
                 u_normals: normalsSampler,
                 u_vis: visSampler,
+                u_ao: aoSampler,
+                u_aoStr: aoObj ? relightAoStrength(p) : 0,
                 u_fit: [fit.l0[0], fit.l0[1], fit.l0[2], fit.ka],
                 u_kd: fit.kd,
                 u_l0_pos: lPositions[0],

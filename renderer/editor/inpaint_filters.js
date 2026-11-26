@@ -1317,6 +1317,9 @@ export const FILTERS = {
             { key: "ambient", label: "Ambient", min: 0, max: 100, step: 1, default: 15, unit: "%" },
             { key: "depth_scale", label: "Depth", min: 5, max: 200, step: 1, default: 50, unit: "%" },
             { key: "shadows", label: "Shadows", min: 0, max: 100, step: 1, default: 60, unit: "%" },
+            // phase 2: horizon AO from the depth map on the added light and the Ambient fill; 0 for a layer saved before
+            // (the persisted defaults fill it in), a new relight layer starts at 50 (addFilterLayer)
+            { key: "ao", label: "Occlusion", min: 0, max: 100, step: 1, default: 0, unit: "%", title: "Darkens the light you add, and the Ambient fill, where the depth map closes the picture in: creases, corners, the ground next to an object. The picture's own light keeps its own shadows." },
             { key: "sigma", label: "Smooth normals", min: 0, max: 8, step: 0.5, default: 2, hidden: true },
             { key: "recover", label: "Recover shadows", min: 1, max: 6, step: 0.1, default: 3, hidden: true },
             // Deep paint's surface maps (docs/PLAN_SURFACE_PAINT.md SP6): the light lands on the picture's own colour

@@ -1754,6 +1754,45 @@ JS = r"""
     }
     glVsCpu("w2: sun at the centre with dist 0, GL vs CPU", "relight", w2Base, { lights: [centreSun], original: 100, ambient: 10, shadows: 0 }, infoV, { max: 2, over2Pct: 0.2, mean: 1.0 });
 
+    // Case ao (phase 2): horizon AO. A new relight layer starts at Occlusion 50, the GL and CPU twins agree with the AO
+    // map on, the low side of the depth step (closed in by the high side) gets darker with it and the open far right
+    // stays as it was; the editor makes the map on the pool for the layer's relief and the depth map
+    {
+        const added = await commands.run("add_filter", { type: "relight" });
+        const fxN = ed.layers.find((l) => l.id === added.id);
+        check("ao: a new relight layer starts with the Occlusion at 50", !!fxN && fxN.params.ao === 50, fxN && fxN.params.ao);
+        if (fxN) await commands.run("remove_layer", { layer: fxN.id });
+
+        const aoLight = { id: "light_1", type: "point", x: 300, y: 200, dist: -40, intensity: 120, color: 5500, diffusion: 20, range: 80, on: true };
+        const paramsAo = { lights: [aoLight], original: 100, ambient: 10, shadows: 0, ao: 100 };
+        const aoMap = RL.computeRelightAo(ed.maps.depth, 50);
+        const infoAo = { ...infoV, relight: { ...(fx._relight || {}), ao: aoMap } };
+        // max 3: the GPU filters the 8-bit AO texture bilinearly in fixed point (measured 3 on 0.16 % of the pixels, at
+        // the depth step, where the snap mixes the two sides; 2026-11-26)
+        glVsCpu("ao: occlusion GL vs CPU", "relight", base, paramsAo, infoAo, { max: 3, over2Pct: 0.2, mean: 1.0 });
+        const cpuAo = F.applyFilter("relight", base, paramsAo, { ...infoAo, cpu: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        const cpuNo = F.applyFilter("relight", base, { ...paramsAo, ao: 0 }, { ...infoAo, cpu: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        const at = (d, x, y) => d[(y * W + x) * 4];
+        notes.ao = { lowSide: [at(cpuAo, 306, 200), at(cpuNo, 306, 200)], farRight: [at(cpuAo, 560, 200), at(cpuNo, 560, 200)], mapFloor: aoMap.data[(50 * aoMap.w + 76) * 4] };
+        check("ao: the low side of the step is darker with the Occlusion", at(cpuAo, 306, 200) < at(cpuNo, 306, 200), notes.ao);
+        check("ao: the open far right is as without", at(cpuAo, 560, 200) === at(cpuNo, 560, 200), notes.ao);
+
+        // the editor's own map: made on the pool for the layer's relief, keyed to the depth map
+        const keep = { ...fx.params };
+        fx.params = { ...fx.params, lights: [aoLight], ao: 60 };
+        ed.markFilterChanged(fx);
+        ed.renderLayers();
+        ed.draw();
+        await settle(ed);
+        const made = fx._relight && fx._relight.ao;
+        check("ao: the editor made the AO map for the layer", !!made && made.key === RL.relightAoKey(ed.maps.depth, RL.relightDepthScale(fx.params)) && made.w === Mw && made.h === Mh,
+            made ? { key: made.key, w: made.w, h: made.h } : null);
+        check("ao: the editor's map is the pure function's", !!made && made.data.length === aoMap.data.length && made.data.every((v, i) => v === aoMap.data[i]));
+        fx.params = keep;
+        ed.markFilterChanged(fx);
+        await settle(ed);
+    }
+
     // Case sh (the user, 2026-10-13): the highlight shoulder. A strong light on a bright gradient rolls off towards white
     // in both twins instead of a plateau at 255 (at 8213449 the picture plus the light clipped hard: 113,988 of the
     // 240,000 pixels at 255; with the shoulder none, the brightest 254).

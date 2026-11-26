@@ -1,11 +1,11 @@
 // the relight runtime (maps, the lights overlay) and the scene draw and overlays: moved out of inpaint_canvas.js (item 56 S10, docs/PLAN_SPLIT.md), text unchanged.
 
-import { heightNormals, route as kernelRoute, shadowMarch } from "./px/kernels.js";
+import { heightNormals, horizonAo, route as kernelRoute, shadowMarch } from "./px/kernels.js";
 import { INTERACTIVE, NORMAL } from "./inpaint_pool.js";
 import { isTilePixels } from "./inpaint_tiles.js";
 import { editorPool, markStep } from "./inpaint_jobs.js";
 import { nextPartsSeq } from "./inpaint_encode.js";
-import { STRIPES_PER_WORKER, cancelMarch, lightColorHex, lightToMap, marchOnPool, relightDepthScale, relightMapKey, relightVisCurrent, relightVisKey } from "./inpaint_relight.js";
+import { STRIPES_PER_WORKER, aoToRgba, cancelMarch, lightColorHex, lightToMap, marchOnPool, relightAoArgs, relightAoDepth, relightAoKey, relightAoStrength, relightDepthScale, relightMapKey, relightVisCurrent, relightVisKey } from "./inpaint_relight.js";
 import { HANDLE_PX, makeCanvas, refBadge } from "./inpaint_consts.js";
 
 export class RelightPart {
@@ -350,6 +350,40 @@ export class RelightPart {
                 }
             })();
             this.relightState.track(p);
+        }
+
+        // the AO map (phase 2): one per depth map and relief, while the layer's Occlusion is above 0; the view keeps the
+        // one made before until the new one lands (pickAo), a run waits for it (relightIdle tracks the job)
+        if (relightAoStrength(layer.params) > 0) {
+            const aKey = relightAoKey(depthMap, depthScale);
+            if ((!cache.ao || cache.ao.key !== aKey) && !cache.pending.has("a:" + aKey)) {
+                cache.pending.add("a:" + aKey);
+                const p = (async () => {
+                    try {
+                        const a = relightAoArgs(depthMap, depthScale);
+                        const depth = relightAoDepth(depthMap, a.w, a.h);
+                        const pool = editorPool();
+                        let u8;
+                        if (pool && !pool.off) {
+                            const res = await pool.run("relight_ao", { depth, ...a }, [], { priority: quick ? INTERACTIVE : NORMAL });
+                            u8 = new Uint8Array(res.ao);
+                        } else {
+                            u8 = horizonAo(depth, a.w, a.h, a.scale, a.radius, a.dirs, a.steps);
+                        }
+                        const live = this.relightLive(layer);
+                        // lands when the layer still wants it (the depth map and the relief as they are now), else a newer
+                        // job is on its way or comes with the next draw
+                        const now = live && this.maps && this.maps.depth ? relightAoKey(this.maps.depth, relightDepthScale(live.params)) : null;
+                        if (now === aKey || !cache.ao) cache.ao = { data: aoToRgba(u8), w: a.w, h: a.h, key: aKey };
+                        if (live) this.markFilterChanged(live, { soon: true });
+                    } catch (err) {
+                        console.warn("relight_ao failed:", err);
+                    } finally {
+                        cache.pending.delete("a:" + aKey);
+                    }
+                })();
+                this.relightState.track(p);
+            }
         }
 
         // Shadow maps: a channel per light under relightVisKey, the keys pickVis reads (docs/PLAN_RELIGHT_FIXES.md F2.5)

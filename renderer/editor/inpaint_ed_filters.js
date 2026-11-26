@@ -334,6 +334,7 @@ export class FiltersPart {
         if (id === "relight") {
             const relightConf = host.getRelightSettings ? host.getRelightSettings() : null;
             params.route = "app";
+            params.ao = 50;   // phase 2: a new layer starts with the Occlusion on; a layer saved before reads 0
             // SP6: a picture with surface maps lights its own colour (docs/PLAN_SURFACE_PAINT.md); a layer made before stays
             if (this.hasSurfaceMaps && this.hasSurfaceMaps()) params.surface = true;
             if (relightConf) {
@@ -657,6 +658,7 @@ export class FiltersPart {
         if (id === "relight") {
             const relightConf = host.getRelightSettings ? host.getRelightSettings() : null;
             layer.params.route = "app";
+            layer.params.ao = 50;
             if (relightConf) {
                 if (relightConf.strength !== undefined) layer.params.strength = relightConf.strength;
                 if (relightConf.style !== undefined) layer.params.style = relightConf.style;

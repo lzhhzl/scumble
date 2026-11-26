@@ -4,6 +4,10 @@ What changed in each release, for the people who use Scumble. The release on Git
 the section for its version; `docs/` and the commit history hold the technical detail.
 ## Unreleased
 
+- **Relight: Occlusion.** A new slider on a relight layer darkens the light you add, and the *Ambient* fill, where the
+  depth map closes the picture in: creases, corners, the ground next to an object, the inside of a cup. The picture's
+  own light keeps its own shadows. A new relight layer starts at 50 %; a relight layer saved before keeps its look (0 %).
+  The relight command takes it as `ao`.
 - **New commands for agents and the assistant:** `crop_info` (what the next Generate sends: the crop, its edge, the
   emitted size, where each reference goes), `read_pixels` (the colour at a point, or a box's values, mean, range and
   histogram, of the picture or one layer), `read_manual` (the manual's chapters, one chapter, or a search),

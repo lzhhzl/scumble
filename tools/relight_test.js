@@ -1237,7 +1237,66 @@ async function main() {
     console.log("  PASS 26: the highlight shoulder rolls the lights off towards white and leaves the rest alone");
 }
 
-    console.log("\nALL 26 RELIGHT TESTS PASSED CLEANLY!");
+// ------------------------------------------------------------------------------------------------
+// 27. Horizon AO (phase 2): the Occlusion darkens the added light and the Ambient fill by the AO map's value, never the
+//     picture's own light; a layer without `ao` reads 0 (saved before phase 2), the defaults too, a new layer 50
+//     (addFilterLayer); the map is made at most RELIGHT_AO_LONG on its long side, open on a flat map and closed in on a
+//     pit's floor; pickAo hands a map made for another relief to the view and nothing to a run.
+// ------------------------------------------------------------------------------------------------
+{
+    const { relightAoStrength, relightAoArgs, computeRelightAo, pickAo, relightAoKey, RELIGHT_AO_LONG } = relight;
+    const { filterDefaults } = await import(editorUrl("inpaint_filters.js"));
+    const fails = [];
+    const want = (ok, msg) => { if (!ok) fails.push(msg); };
+    const show = (v) => JSON.stringify(v);
+
+    want(relightAoStrength({}) === 0 && relightAoStrength({ ao: 50 }) === 0.5 && relightAoStrength({ ao: 250 }) === 1 && relightAoStrength({ ao: "x" }) === 0, "relightAoStrength: unset 0, 50 -> 0.5, clamped, junk 0");
+    want(filterDefaults("relight").ao === 0, `the persisted default of ao is 0 (old layers keep their look), got ${filterDefaults("relight").ao}`);
+
+    const light = { id: "light_1", type: "point", mx: 50, my: 50, lz: 60, color: 5500, intensity: 80, diffusion: 0, range: 500, on: true };
+    const grey = [120, 120, 120, 255];
+    const base = { original: 100, ambient: 15, shadows: 0 };
+    const lit = shadePixel(grey, [0, 0, 1], [50, 50, 0], [light], base);
+    const litAo0 = shadePixel(grey, [0, 0, 1], [50, 50, 0], [light], { ...base, ao: 0 }, null, null, null, 0);
+    const closed = shadePixel(grey, [0, 0, 1], [50, 50, 0], [light], { ...base, ao: 100 }, null, null, null, 0);
+    const half = shadePixel(grey, [0, 0, 1], [50, 50, 0], [light], { ...base, ao: 100 }, null, null, null, 0.5);
+    const open = shadePixel(grey, [0, 0, 1], [50, 50, 0], [light], { ...base, ao: 100 }, null, null, null, 1);
+    want(show(litAo0) === show(lit), `Occlusion 0 changes nothing whatever the map says: ${show(litAo0)} vs ${show(lit)}`);
+    want(show(open) === show(lit), `an open pixel (AO 1) is as without: ${show(open)} vs ${show(lit)}`);
+    want(closed[0] === 120, `a closed-in pixel at Occlusion 100 keeps only the picture's own light: ${show(closed)}`);
+    want(half[0] > 120 && half[0] < lit[0], `half closed in lies between: ${half[0]} in (120, ${lit[0]})`);
+    // the Ambient fill (Original light under 100) is darkened too, the picture's own share is not
+    const fill = (ao) => shadePixel(grey, [0, 0, 1], [50, 50, 0], [], { original: 50, ambient: 60, shadows: 0, ao: 100 }, null, null, null, ao)[0];
+    want(fill(0) < fill(1), `the Ambient fill goes darker in a crease: ${fill(0)} < ${fill(1)}`);
+    const own = shadePixel(grey, [0, 0, 1], [50, 50, 0], [], { original: 50, ambient: 0, shadows: 0, ao: 100 }, null, null, null, 0)[0];
+    const ownOpen = shadePixel(grey, [0, 0, 1], [50, 50, 0], [], { original: 50, ambient: 0, shadows: 0, ao: 100 }, null, null, null, 1)[0];
+    want(own === ownOpen, `the picture's own light is not darkened: ${own} vs ${ownOpen}`);
+
+    // the map: capped size, open flat, closed pit
+    const big = { w: 4096, h: 2048, data: new Uint16Array(4096 * 2048).fill(30000), dataVersion: 3 };
+    const args = relightAoArgs(big, 50);
+    want(args.w === RELIGHT_AO_LONG && args.h === RELIGHT_AO_LONG / 2, `a 4096 x 2048 map gets a ${RELIGHT_AO_LONG} x ${RELIGHT_AO_LONG / 2} AO map, got ${args.w} x ${args.h}`);
+    const flatAo = computeRelightAo(big, 50);
+    want(flatAo.data.every((v) => v === 255), "a flat map is open everywhere");
+    const W = 64, H = 64, pit = new Uint16Array(W * H).fill(8000);
+    for (let y = 31; y < 34; y++) for (let x = 31; x < 34; x++) pit[y * W + x] = 62000;   // 3 px: inside the radius (4 % of the long side)
+    const pitMap = { w: W, h: H, data: pit, dataVersion: 1 };
+    const pa = computeRelightAo(pitMap, 50);
+    const at = (x, y) => pa.data[(y * pa.w + x) * 4];
+    want(at(32, 32) < 128 && at(4, 4) === 255, `the pit's floor is closed in (${at(32, 32)}), the plain outside open (${at(4, 4)})`);
+    want(pa.key === relightAoKey(pitMap, 50), "the map carries its key");
+    // pickAo
+    const cache = { ao: pa };
+    want(pickAo(cache, {}, { ao: 50, depth_scale: 50 }, pitMap) === pa, "pickAo: the current map");
+    want(pickAo(cache, {}, { ao: 0, depth_scale: 50 }, pitMap) === null, "pickAo: none at Occlusion 0");
+    want(pickAo(cache, {}, { ao: 50, depth_scale: 80 }, pitMap) === pa, "pickAo: the view keeps a map made for another relief until the new one lands");
+    want(pickAo(cache, { forRun: true }, { ao: 50, depth_scale: 80 }, pitMap) === null, "pickAo: a run never reads a map made for another relief");
+
+    assert.deepEqual(fails, [], "suite 27:" + String.fromCharCode(10) + "    " + fails.join(String.fromCharCode(10) + "    "));
+    console.log("  PASS 27: the Occlusion darkens the added light and the fill in creases, never the picture's own light; old layers read 0");
+}
+
+    console.log("\nALL 27 RELIGHT TESTS PASSED CLEANLY!");
     console.log("PASS");
 }
 
