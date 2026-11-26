@@ -305,6 +305,28 @@ the Cloud copy writes it into the copy's variant (`detach`), and `tools/cloud_re
   Moss-Image-Edit, rehosted by Comfy-Org, whose repository card says Apache-2.0; chinoll's own repository names no
   licence for the weights (its code is GPL-3.0). MOSS-Image's weights are Apache-2.0. The same template on Comfy Cloud
   is `cloud_moss_image_edit` (one picture; "Comfy Cloud recipes" below).
+- `ming_image_local` and `ming_image_edit_local`, **Ming Image Design** (item 78; **not run**: built from Comfy's
+  templates `image_ming_image_01_design_t2i` and `image_ming_image_01_design_image_edit` and checked against the node
+  specs by `tools/recipes_test.js` §19). inclusionAI's 6B design model, in ComfyUI's core since 0.38
+  (`comfy_extras/nodes_ming.py`, Comfy-Org/ComfyUI#16482). Both: `UNETLoader` (`ming_image_0.1_design_int8_convrot`)
+  -> `ModelAttentionBackend` (`comfy kitchen attention`, the template's; the *Attention* row has `pytorch attention` for
+  cards that are not Nvidia or AMD) -> `ModelSamplingFlux` (1.15 / 0.5 at the scaled crop's size), `CLIPLoader`
+  (`ming_image_0.1_ling_mini_2.0_int8_convrot`, type `qwen_image` as the template has it: ComfyUI detects the Ling
+  encoder by its weights and does not read the type), `VAELoader` (`ming_image_vae_bf16`), the crop through
+  `ImageScaleToTotalPixels` (1 MP, steps of 16; the *Megapixels* row) and `GetImageSize` into `EmptyLatentImage`,
+  `BasicScheduler` (simple, 12 steps), `BasicGuider` (CFG 1, no negative), `RandomNoise`, `SamplerCustomAdvanced`. The
+  text-to-image one is `edit: false` (Generate new only), `CLIPTextEncode` and `euler`; the template's prompt upsampler
+  (TextGenerateV2 on Qwen3.8 27B w4a8, behind a switch that is off in its UI file) is not in the recipe. The edit one
+  feeds `TextEncodeMingImageEdit` the scaled crop and up to three more pictures (`images.image_1..4`, 1-based, sorted
+  by number, named `image {n}`: the node puts a picture block ahead of the text with no name; `comfyrefs.js` `byRank`),
+  with the VAE (the pictures go into the sequence as clean frames), and the LCM sampler (`SamplerLCM` 1.02 to 1).
+  The template's edit builds the prompt as Ming's JSON caption (`canvas_settings` and `layers` with `cx, cy, w, h`)
+  from boxes drawn in the graph and an Ideogram JSON; the recipe sends the prompt as written, and Ming's own repository
+  has no edit task (text to image and layer decomposition), so an edit prompt describes the result. LoRA family
+  `ming_image` (`loras.js` `recipeFamily` by the edit encoder or a `ming_image` model file, since the CLIP type says
+  Qwen). Files from `Comfy-Org/Ming-Image` (0.1 and 0.2 Design, int8 and bf16; the 0.2 bf16 file is named
+  `.safetensor` in that repository; the 0.1 Design-Layer files decompose a picture into layers, which no ComfyUI
+  template runs yet). ComfyUI's VAE decodes RGB, so the model's RGBA output does not come through. MIT.
 - `fibo2_edit_turbo_local`, **Fibo 2.0 Edit Turbo** (edit only; **not run**: built from Comfy's template
   `image_fibo2_edit_turbo_pe` and ComfyUI 0.44.0's `/object_info`, checked against the node specs by
   `tools/recipes_test.js` §18). Core nodes: `UNETLoader` (`fibo2_edit_turbo_int8_convrot`), `CLIPLoader`
@@ -735,8 +757,17 @@ model can carry one as its text route, `text: { model, options, sizes }` (`optio
 `generate()` runs only such a graph (a partner-node recipe makes no new image on Comfy Cloud): nothing is uploaded, the
 size goes in steps of 16. Generate new has a *Comfy Cloud* choice beside local and API.
 
-**Shipped:** fifteen of Comfy's templates as Comfy Cloud exports them, picked by the user (MIT,
-`tools/refs/comfy_cloud/edit/` and `t2i/`). Edits: `cloud_moss_image_edit` (MOSS-Image Edit, 0.1.52, item 50,
+**Shipped:** sixteen of Comfy's templates as Comfy Cloud exports them, picked by the user (MIT,
+`tools/refs/comfy_cloud/edit/` and `t2i/`). Edits: `cloud_ming_image` (Ming Image 0.1 Design, item 78, not run: `image_ming_image_01_design_image_edit` with
+`image_ming_image_01_design_t2i` as its text route. The edit template builds its prompt from boxes and an Ideogram JSON
+(`CreateBoundingBoxes`, `BuildJsonPromptIdeogram`, a subgraph of loops and regexes into Ming's caption), so the
+manifest row's `marks` title the template's own nodes (`49` Scumble crop, `80:57` Scumble prompt with its `prompt` cut
+from the builder, `80:26` Scumble seed, `344` Scumble result) and the reading drops what fed only the cut input; the
+recipe has no UI graph (`options.workflow`), so the ComfyUI window lays out the graph that runs. The crop at its own
+size (the template's *Resize Image/Mask* is bypassed: `GetImageSize` reads the crop through it), steps of 16, the
+LCM sampler; Generate new on the text-to-image template with its prompt upsampler switched on (TextGenerateV2 on
+Qwen3.8 27B w4a8 writes the request as Ming's JSON caption), `euler`, long sides 1024 to 2048; Comfy Cloud has the
+0.1 Design int8 files only), `cloud_moss_image_edit` (MOSS-Image Edit, 0.1.52, item 50,
 `docs/PLAN_LORAS.md` LR7: `image_moss_image_edit`, read from Comfy-Org/workflow_templates (frontend 1.57.1, every widget
 value named, so the two MOSS classes keep theirs), with `image_moss_image_t2i` as its text route: the crop into its one
 `LoadImage`, `ImageScaleToTotalPixels` to 1 MP in steps of 16, `GetImageSize` into the latent, so the answer comes at

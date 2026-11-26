@@ -540,6 +540,15 @@ the node specs (`TextEncodeFibo2` from ComfyUI 0.44.0's `/object_info`), with th
 two and four pictures, and pins the template's values; `comfyrefs_test.js` its `<image_{n}>` slots, `comfyprompt_test.js`
 its request and the row's own word in the missing-file note. Light tier, written from the template; a live run is the user's.
 
+Ming Image Design (`recipes/ming_image_local.json`, `ming_image_edit_local.json`, `cloud_ming_image.json`, item 78):
+`node tools/recipes_test.js` §19 checks both local graphs against the node specs (`TextEncodeMingImageEdit`, `SamplerLCM`,
+`ModelAttentionBackend` in the fixtures' node list), the edit's shapes with one, two and four pictures, pins Comfy's
+template values and the Settings rows, and checks the Cloud recipe the generator writes (the prompt straight into
+`80:57`, nothing of the template's box and JSON prompt builder, no UI graph, `GetImageSize` reading the crop through the
+bypassed *Resize Image/Mask*, the case `fromWorkflow` reads through an input typed `IMAGE,MASK`); `comfyrefs_test.js` its
+`image {n}` slots, `loras_test.js` the family `ming_image` (the CLIP type says `qwen_image`). Light tier, written from the
+templates; a live run is the user's.
+
 MOSS-Image Edit (`recipes/moss_image_edit_local.json`, `docs/PLAN_LORAS.md` LR6): `node tools/recipes_test.js` §15
 checks its graph against the node specs of `tools/refs/comfy_templates/object_info.json` (`TextEncodeMOSSImageEdit`
 and `SkipLayerGuidanceDiTSimple` there since LR6, written from ComfyUI 0.44.0's V3 schemas, and CLIPLoader's types of

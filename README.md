@@ -235,7 +235,8 @@ routes, the assistant's model calls, the portable zip on a second PC, or the Lin
   own licence), Flux.2 Klein 4B / 9B, Qwen Image Edit 2.1 and its Turbo, MOSS-Image (ComfyUI 0.42 or
   newer; new pictures with *Generate new*, its JSON layout from your boxes; Apache-2.0), MOSS-Image Edit (ComfyUI 0.43
   or newer, also on Comfy Cloud; it edits by instruction with up to three more pictures, through the edit LoRA of
-  Comfy's own template), MiniMax-H3-Image (ComfyUI 0.45 or newer, not run yet), and P-H3-Image (ComfyUI 0.44 or newer, also on Comfy Cloud and WaveSpeedAI; edits with up
+  Comfy's own template), Ming Image Design (ComfyUI 0.38 or newer, also on Comfy Cloud; designed pictures with a lot
+  of text in them, new ones and edits with up to three more pictures; MIT; not run yet), MiniMax-H3-Image (ComfyUI 0.45 or newer, not run yet), and P-H3-Image (ComfyUI 0.44 or newer, also on Comfy Cloud and WaveSpeedAI; edits with up
   to seven more pictures and new pictures, Pruna AI's prompt upsampler in front; powered by MiniMax H3, whose licence
   does not cover the EU, the UK, South Korea or the US without a separate licence from MiniMax), Fibo 2.0 Edit Turbo
   (edits by instruction with up to three more pictures, Comfy's Prompt Enhancer in front; not run yet; Bria's weights
@@ -253,7 +254,7 @@ routes, the assistant's model calls, the portable zip on a second PC, or the Lin
   strength, a sampler, a text) into a row of the recipe's Settings panel with a tick, so nobody edits recipe files by
   hand. The Settings you pick for a recipe stay with it: a new tab, or the recipe picked again later, starts with the
   values you last chose.
-- Comfy Cloud has a mode of its own beside *local* and *api*. Fifteen recipes from Comfy's templates come with
+- Comfy Cloud has a mode of its own beside *local* and *api*. Sixteen recipes from Comfy's templates come with
   Scumble (image edits, and new images for Generate new); *Cloud copy* turns one of your ComfyUI recipes into one that
   runs there, and a workflow made on Comfy Cloud imports as it is. Comfy Cloud and Comfy Router run through Comfy's
   official TypeScript SDK ([`@comfyorg/sdk`](https://www.npmjs.com/package/@comfyorg/sdk)). *Cancel* stops a Comfy

@@ -4,6 +4,17 @@ What changed in each release, for the people who use Scumble. The release on Git
 the section for its version; `docs/` and the commit history hold the technical detail.
 ## Unreleased
 
+- **Ming Image Design on your ComfyUI and on Comfy Cloud.** inclusionAI's 6B model for designed pictures with a lot of
+  text in them (posters, interface screens, infographics, packaging), MIT-licensed. *Ming Image Design (ComfyUI)* makes
+  new pictures with *Generate new*; *Ming Image Design Edit (ComfyUI)* renders the selection again from the prompt,
+  with up to three more pictures (the Original and your reference layers); both need ComfyUI 0.38 or newer and the
+  files from Comfy-Org/Ming-Image on Hugging Face (0.1 or 0.2 Design, int8 or bf16, picked under Settings).
+  *Ming Image 0.1 Design (Comfy Cloud)* does both on your Comfy Cloud key, with Comfy's prompt upsampler in front of a
+  new picture. Describe the picture you want, the words to render in quotes; the model was trained for text to image,
+  not on edit instructions. ComfyUI decodes RGB only, so the model's transparent backgrounds do not come through.
+  Built from Comfy's own templates; not run from Scumble yet.
+- **Fixed:** importing a workflow with a bypassed *Resize Image/Mask* node (its input takes an image or a mask) lost
+  the link through it, so the node after it got no picture.
 - **Relight: Occlusion.** A new slider on a relight layer darkens the light you add, and the *Ambient* fill, where the
   depth map closes the picture in: creases, corners, the ground next to an object, the inside of a cup. The picture's
   own light keeps its own shadows. A new relight layer starts at 50 %; a relight layer saved before keeps its look (0 %).

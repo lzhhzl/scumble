@@ -376,7 +376,7 @@ async function main() {
             // Comfy Cloud's text-to-image graphs (item 35 V6 step 5): a template that takes no picture
             cloud_anima_base: ["comfycloud"], cloud_anima_preview: ["comfycloud"], cloud_flux2_klein_9b: ["comfycloud"], cloud_ideogram_4: ["comfycloud"],
             cloud_krea_2_turbo: ["comfycloud"], cloud_mage_flow: ["comfycloud"], cloud_qwen_image_2_1_edit: ["comfycloud"], cloud_z_image_turbo: ["comfycloud"],
-            cloud_p_h3_image: ["comfycloud"], cloud_moss_image_edit: ["comfycloud"],
+            cloud_p_h3_image: ["comfycloud"], cloud_moss_image_edit: ["comfycloud"], cloud_ming_image: ["comfycloud"],
             // MiniMax's text endpoint takes no pictures (its edit endpoint up to 16)
             minimax_h3_image: ["minimax"],
         };
@@ -691,6 +691,8 @@ async function main() {
         const want = { flux2_klein_local: { pictures: 4, values: ["prompt", "seed"] }, flux3_klein_local: { pictures: 4, values: ["prompt", "seed"] }, qwen_image_edit_2_1_local: { pictures: 10, values: ["negative", "prompt", "seed"] }, qwen_image_edit_2_1_turbo_local: { pictures: 10, values: ["negative", "prompt", "seed"] }, relight_qwen_local: { pictures: 1, values: ["negative", "prompt", "seed"] }, upscale_model_local: { pictures: 1, values: [] },
             moss_image_local: { pictures: 1, values: ["negative", "prompt", "seed"] },
             moss_image_edit_local: { pictures: 4, values: ["negative", "prompt", "seed"] },
+            ming_image_local: { pictures: 1, values: ["prompt", "seed"] },
+            ming_image_edit_local: { pictures: 4, values: ["prompt", "seed"] },
             fibo2_edit_turbo_local: { pictures: 4, values: ["prompt", "seed"] },
             p_h3_image_local: { pictures: 8, values: ["prompt", "seed"] },
             minimax_h3_image_local: { pictures: 16, values: ["prompt", "seed"] },
@@ -923,27 +925,28 @@ async function main() {
             cloud_qwen_image_2_1_edit: [2, true, true], cloud_qwen_image_edit_2509: [2, false, true], cloud_flux2_dev: [1, false, false],
             cloud_anima_base: [0, true, true], cloud_anima_preview: [0, true, true], cloud_ideogram_4: [0, true, false], cloud_krea_2_turbo: [0, true, false],
             cloud_mage_flow: [0, true, true], cloud_z_image_turbo: [0, true, false],
-            cloud_p_h3_image: [1, true, false], cloud_moss_image_edit: [1, true, true],
+            cloud_p_h3_image: [1, true, false], cloud_moss_image_edit: [1, true, true], cloud_ming_image: [1, true, false],
         };
-        check("the manifest ships the fifteen", eq(tool.MANIFEST.map((m) => m.id).sort(), Object.keys(want).sort()), short(tool.MANIFEST.map((m) => m.id)));
+        check("the manifest ships the sixteen", eq(tool.MANIFEST.map((m) => m.id).sort(), Object.keys(want).sort()), short(tool.MANIFEST.map((m) => m.id)));
         const bad = [];
-        const graphOk = (o, pictures) => {
+        // noUi: a graph Scumble titled and cut (cloud_ming_image) ships without the template's UI graph
+        const graphOk = (o, pictures, noUi = false) => {
             const g = o && o.graph;
             const titles = g ? Object.values(g).map((n) => (n._meta || {}).title).filter((t) => /^scumble:picture:/.test(t || "")) : [];
             return !!g && o.pictures === pictures && titles.length === pictures && !!g[o.save] && /^SaveImage/.test(g[o.save].class_type) && o.values.prompt && o.values.prompt.length && o.values.seed
-                && !Object.values(g).some((n) => n.class_type === "InpaintCanvas" || n.class_type === "ResolutionSelector") && o.workflow && Array.isArray(o.workflow.nodes) && Array.isArray(o.needs)
+                && !Object.values(g).some((n) => n.class_type === "InpaintCanvas" || n.class_type === "ResolutionSelector") && (noUi ? o.workflow === undefined : !!o.workflow && Array.isArray(o.workflow.nodes)) && Array.isArray(o.needs)
                 && Object.values(g).every((n) => n.inputs && Object.keys(n.inputs).length);
         };
         for (const [id, [pictures, text, negative]] of Object.entries(want)) {
             const r = list.find((x) => x.id === id);
             const v = r && r.providers && r.providers.comfycloud;
             const ok = r && r.source === "builtin" && r.kind === "provider" && r.default === "comfycloud" && eq(r.providerIds, ["comfycloud"]) && r.family === "Comfy Cloud"
-                && graphOk(v.options, pictures) && (pictures === 0 ? v.edit === false : v.edit !== false) && !!v.text === text
+                && graphOk(v.options, pictures, id === "cloud_ming_image") && (pictures === 0 ? v.edit === false : v.edit !== false) && !!v.text === text
                 && !!v.options.values.negative === negative && (pictures === 0 ? !!(v.options.values.width && v.options.values.height) : !v.options.values.width)
                 && (!text || (v.text.model && Array.isArray(v.text.sizes) && v.text.refs === null && (pictures === 0 ? !v.text.options : graphOk(v.text.options, 0) && v.text.options.values.width && v.text.options.values.height)));
             if (!ok) bad.push(id);
         }
-        check("all fifteen are listed as shipped Comfy Cloud recipes: pictures titled, prompt and seed read (the negative where the template has one), their SaveImage, no node without inputs, the layout kept; the text-to-image ones (alone or as an edit recipe's text route) with their size", !bad.length, short(bad));
+        check("all sixteen are listed as shipped Comfy Cloud recipes: pictures titled, prompt and seed read (the negative where the template has one), their SaveImage, no node without inputs, the layout kept; the text-to-image ones (alone or as an edit recipe's text route) with their size", !bad.length, short(bad));
         // what step 5 reads: a prompt behind a switch, a preview and a prompt enhancer (Krea 2), the size from a resolution
         // node that goes (Anima base), the widget values a node list does not know (Ideogram 4)
         const krea = list.find((x) => x.id === "cloud_krea_2_turbo").providers.comfycloud.options;
@@ -1173,8 +1176,9 @@ async function main() {
             // MOSS-Image: the layout node ComfyUI's MOSSImageLayoutPrompt is, wired to the node's elements by a run that sends boxes
             const MOSS = { schema: "moss", input: "pos|text", layout: "layout" };
             const mo = all.find((r) => r.id === "moss_image_local");
-            check("moss_image_local keeps its boxes with the layout node and edit false through list(); every other ComfyUI recipe edits",
-                !!mo && eq(mo.boxes, MOSS) && mo.edit === false && all.filter((r) => r.kind !== "provider" && r.id !== "moss_image_local").every((r) => r.edit === true),
+            // (Ming Image Design, item 78: a text-to-image recipe too, without boxes)
+            check("moss_image_local keeps its boxes with the layout node and edit false through list(), ming_image_local edit false; every other ComfyUI recipe edits",
+                !!mo && eq(mo.boxes, MOSS) && mo.edit === false && all.find((r) => r.id === "ming_image_local").edit === false && all.filter((r) => r.kind !== "provider" && r.id !== "moss_image_local" && r.id !== "ming_image_local").every((r) => r.edit === true),
                 short({ boxes: mo && mo.boxes, edit: mo && mo.edit }));
             const rawM = rawFile("moss_image_local.json");
             const withMoss = (boxes, prompt) => ({ ...JSON.parse(JSON.stringify(rawM)), kind: "comfy", boxes, ...(prompt ? { prompt } : {}) });
@@ -1380,7 +1384,7 @@ async function main() {
             const built = tool.build(tool.MANIFEST.find((m) => m.id === "cloud_ideogram_4"), info);
             check("the manifest declares loras false for cloud_ideogram_4 alone, and build writes it into providers.comfycloud", eq(withLoras, ["cloud_ideogram_4=false"]) && built.providers.comfycloud.loras === false && built.loras === undefined, short(withLoras));
             const run = require("node:child_process").spawnSync(process.execPath, [path.join(ROOT, "tools", "cloud_recipes.js"), "--check"], { encoding: "utf8" });
-            check("node tools/cloud_recipes.js --check", run.status === 0 && /^ok: 15 Comfy Cloud recipes match their exports/.test(run.stdout), short((run.stdout || "") + (run.stderr || "")));
+            check("node tools/cloud_recipes.js --check", run.status === 0 && /^ok: 16 Comfy Cloud recipes match their exports/.test(run.stdout), short((run.stdout || "") + (run.stderr || "")));
         } finally { console.warn = warn; }
     });
 
@@ -1647,6 +1651,86 @@ async function main() {
         const caught = specProblems(bad, info).join(" | ");
         check("the spec check itself: a seventeenth picture input, a negative width, a missing negative prompt, an unknown CLIP type, a link to no node and a sampling mode outside the two",
             ["encode.images.image_17 unknown", "encode.width=-16", "encode.negative_prompt missing", "clip.type=", "ks.latent_image links", "pe_run.sampling_mode="].every((s) => caught.includes(s)), caught);
+    });
+
+    // ---- 19. Ming Image Design (item 78) -------------------------------------------------------------------------------
+    // Neither recipe has run: the local ones against the fixtures' node specs as normalize serves them and in the shapes
+    // a run queues, Comfy's template values pinned; the Cloud one generated from Comfy's edit template with its box and
+    // JSON prompt builder cut away, and the bypassed Resize Image/Mask read through (its input typed IMAGE,MASK).
+    await section("19. Ming Image Design: the local recipes and the Comfy Cloud one", async () => {
+        const { specProblems } = require(path.join(ROOT, "tools", "node_specs.js"));
+        const R = await import(pathToFileURL(path.join(ROOT, "renderer", "editor", "comfyrefs.js")).href);
+        const info = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "refs", "comfy_templates", "object_info.json"), "utf8"));
+        const warn = console.warn, warned = [];
+        console.warn = (...a) => warned.push(a.join(" "));
+        let t, e;
+        try { t = recipes._normalize(rawFile("ming_image_local.json")); e = recipes._normalize(rawFile("ming_image_edit_local.json")); } finally { console.warn = warn; }
+        const classesOf = (g) => [...new Set(Object.values(g).map((n) => n.class_type))].sort();
+        check("ming_image_local and ming_image_edit_local read without a warning; the text one edit false, the edit one refs image {n} over 4 slots; each needs exactly its graph's classes; no boxes, upsampler, LoRAs or Generate new route",
+            !warned.length && t.mode === "local" && t.edit === false && e.mode === "local" && e.edit === true && eq(e.refs, { name: "image {n}", slots: 4 })
+            && eq([...t.needs].sort(), classesOf(t.prompt)) && eq([...e.needs].sort(), classesOf(e.prompt)) && e.needs.includes("TextEncodeMingImageEdit")
+            && [t, e].every((r) => r.boxes === undefined && r.upsampler === undefined && r.loras === undefined && r.newImage === undefined), short({ warned, t: t.needs, e: e.needs }));
+        const lacking = [t, e].flatMap((r) => Object.entries(r.prompt).filter(([, n]) => !info[n.class_type]).map(([id, n]) => `${r.id} ${id} ${n.class_type}`));
+        check("every class of both graphs but the canvas node's has its spec in the node list", eq(lacking, ["ming_image_local canvas InpaintCanvas", "ming_image_edit_local canvas InpaintCanvas"]), short(lacking));
+        const probs = [...specProblems(t.prompt, info).map((p) => `text ${p}`), ...specProblems(e.prompt, info).map((p) => `edit ${p}`)];
+        check("every node of both: its required inputs there, every input one its class declares (images.image_1 .. image_4), combos in their options (model files aside), numbers in range, links to nodes", !probs.length, short(probs));
+        const spec = R.comfyRefSpec(e);
+        const shapes = {};
+        for (const n of [1, 2, 4]) { const q = recipes.toPrompt(e); R.trimSlots(q, spec, n); shapes[n] = q; }
+        const shapeProbs = Object.entries(shapes).flatMap(([n, q]) => specProblems(q, info).map((p) => `${n}: ${p}`));
+        check("the edit's queued shapes hold: the crop alone (image_2 .. 4 left out), two pictures, all four",
+            !shapeProbs.length && eq(shapes[1].pos.inputs["images.image_1"], ["scale0", 0]) && !("images.image_2" in shapes[1].pos.inputs) && "images.image_2" in shapes[2].pos.inputs
+            && !("images.image_3" in shapes[2].pos.inputs) && "images.image_4" in shapes[4].pos.inputs, short({ shapeProbs, one: shapes[1].pos.inputs }));
+        // Comfy's template values (image_ming_image_01_design_t2i / _image_edit)
+        const pins = [];
+        const pin = (what, got, want) => { if (!eq(got, want)) pins.push(`${what}: ${short(got)} not ${short(want)}`); };
+        for (const r of [t, e]) {
+            const g = r.prompt;
+            pin(`${r.id} unet`, g.unet.inputs.unet_name, "ming_image_0.1_design_int8_convrot.safetensors");
+            pin(`${r.id} clip`, [g.clip.inputs.clip_name, g.clip.inputs.type], ["ming_image_0.1_ling_mini_2.0_int8_convrot.safetensors", "qwen_image"]);
+            pin(`${r.id} vae`, g.vae.inputs.vae_name, "ming_image_vae_bf16.safetensors");
+            pin(`${r.id} attn`, [g.attn.inputs.attention, g.attn.inputs.model], ["comfy kitchen attention", ["unet", 0]]);
+            pin(`${r.id} shift`, [g.shift.inputs.max_shift, g.shift.inputs.base_shift, g.shift.inputs.width, g.shift.inputs.height, g.shift.inputs.model], [1.15, 0.5, ["size", 0], ["size", 1], ["attn", 0]]);
+            pin(`${r.id} sigmas`, [g.sigmas.inputs.scheduler, g.sigmas.inputs.steps, g.sigmas.inputs.denoise, g.sigmas.inputs.model], ["simple", 12, 1, ["shift", 0]]);
+            pin(`${r.id} guider`, g.guider.inputs, { model: ["shift", 0], conditioning: ["pos", 0] });
+            pin(`${r.id} latent`, g.latent.inputs, { width: ["size", 0], height: ["size", 1], batch_size: 1 });
+            pin(`${r.id} scale0`, [g.scale0.inputs.megapixels, g.scale0.inputs.resolution_steps], [1, 16]);
+            pin(`${r.id} seed`, g.noise.inputs.noise_seed, ["canvas", 10]);
+            pin(`${r.id} rows`, r.settings.map((s) => `${s.node}|${s.input}`), ["unet|unet_name", "clip|clip_name", "vae|vae_name", "sigmas|steps", "scale0|megapixels", "attn|attention"]);
+        }
+        pin("text sampler", t.prompt.sampler.inputs, { sampler_name: "euler" });
+        pin("text prompt", t.prompt.pos.inputs, { clip: ["clip", 0], text: ["canvas", 7] });
+        pin("edit sampler", e.prompt.sampler.inputs, { s_noise: 1.02, s_noise_end: 1, noise_clip_std: 0 });
+        pin("edit prompt", [e.prompt.pos.inputs.prompt, e.prompt.pos.inputs.vae, e.prompt.pos.inputs.clip], [["canvas", 7], ["vae", 0], ["clip", 0]]);
+        check("Comfy's template values: 0.1 Design int8 with its text encoder and VAE, comfy kitchen attention, the flow shift 1.15 / 0.5 at the picture's size, 12 steps simple, CFG 1 through BasicGuider, euler for a new picture and LCM 1.02 to 1 for the edit, the Settings rows",
+            !pins.length, short(pins));
+        check("both descriptions: ComfyUI 0.38 or newer, MIT, not run; the text one says ComfyUI decodes RGB only",
+            [t, e].every((r) => /0\.38 or newer/.test(r.description) && /Weights and code are MIT\./.test(r.description) && /not run from Scumble yet/.test(r.description)) && /RGB only/.test(t.description), "");
+
+        // the Comfy Cloud recipe
+        const list = await recipes.list(RECIPES);
+        const c = list.find((x) => x.id === "cloud_ming_image").providers.comfycloud;
+        const cg = c.options.graph;
+        const builder = Object.values(cg).filter((n) => /BoundingBoxes|BuildJsonPrompt|Regex|StartLoop|EndLoop|StringFormat|CreateList/.test(n.class_type)).map((n) => n.class_type);
+        check("cloud_ming_image: the prompt straight into Text Encode Ming Image Edit 80:57, the crop LoadImage 49 its image_1 and GetImageSize 81's picture (through the bypassed Resize Image/Mask), the seed RandomNoise 80:26; nothing of the box and JSON builder; no UI graph",
+            eq(c.options.values, { prompt: [["80:57", "prompt"]], seed: [["80:26", "noise_seed"]] }) && cg["80:57"].inputs.prompt === "" && eq(cg["80:57"].inputs["images.image_1"], ["49", 0]) && eq(cg["81"].inputs.image, ["49", 0])
+            && cg["49"]._meta.title === "scumble:picture:0" && !builder.length && c.options.workflow === undefined && c.options.pictures === 1 && c.limits.step === 16 && /without its box and JSON prompt builder/.test(c.note),
+            short({ values: c.options.values, builder, n81: cg["81"] }));
+        const ct = c.text.options;
+        check("... its text route image_ming_image_01_design_t2i: the prompt into the text the upsampler reads (switch on), the size into the two PrimitiveInts, sizes 1024 to 2048, the UI graph kept",
+            eq(ct.values.prompt, [["80:77", "value"]]) && eq(ct.values.width, [["80:59", "value"]]) && eq(ct.values.height, [["80:60", "value"]]) && ct.graph["80:76"].inputs.switch === true && ct.graph["80:85"].class_type === "TextGenerateV2"
+            && eq(c.text.sizes, [1024, 1536, 2048]) && Array.isArray(ct.workflow && ct.workflow.nodes), short(ct.values));
+        const cprobs = [...specProblems(cg, info).filter((p) => p !== "49.image=\"\" not among its options").map((p) => `edit ${p}`), ...specProblems(ct.graph, info).map((p) => `text ${p}`)];
+        check("cloud_ming_image: both graphs sound against the node specs", !cprobs.length, short(cprobs));
+
+        // the import's bypass: an input typed as a list (Resize Image/Mask's IMAGE,MASK) passes its link through
+        const wf = { nodes: [
+            { id: 1, type: "LoadImage", mode: 0, inputs: [], outputs: [{ name: "IMAGE", type: "IMAGE", links: [1] }], widgets_values: ["a.png", "image"] },
+            { id: 2, type: "ResizeImageMaskNode", mode: 4, inputs: [{ name: "input", type: "IMAGE,MASK", link: 1 }], outputs: [{ name: "resized", type: "IMAGE", links: [2] }], widgets_values: [] },
+            { id: 3, type: "GetImageSize", mode: 0, inputs: [{ name: "image", type: "IMAGE", link: 2 }], outputs: [], widgets_values: [] },
+        ], links: [[1, 1, 0, 2, 0, "IMAGE"], [2, 2, 0, 3, 0, "IMAGE"]] };
+        const flat = recipes.fromWorkflow(wf, info, { file: "t.json", date: "2026-11-26" }, { noCanvas: true }).prompt;
+        check("fromWorkflow reads a bypassed node through an input typed IMAGE,MASK", !!flat["3"] && eq(flat["3"].inputs.image, ["1", 0]) && !flat["2"], short(flat));
     });
 
     if (USERDATA) fs.rmSync(USERDATA, { recursive: true, force: true });

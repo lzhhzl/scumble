@@ -431,6 +431,16 @@ planning it. A new item gets its number and a few lines here; its research goes 
   `--check` runs in the `types` gate, `npm run types` and CI; the typedef was silently cut at `refTokens` since 0.1.34
   (an at sign in its text read as a JSDoc tag), now 68 members, no `any` (`Editor`, `EditorLayer`, `unknown`). Item 77
   is done; the accessors of the old names and precise types for the `unknown`s are optional, later.
+- 78: Ming Image (the user, 2026-11-26: "schau mal ob wir https://huggingface.co/Comfy-Org/Ming-Image local und comfy
+  cloud unterstützen können", then "ok, setze es um"). **Built 2026-11-26, unreleased, not run**: `ming_image_local`
+  (Generate new only) and `ming_image_edit_local` (the crop and up to three pictures through `TextEncodeMingImageEdit`)
+  on ComfyUI 0.38+ core nodes, `cloud_ming_image` from Comfy's two templates (`tools/cloud_recipes.js` `marks`: the
+  edit template's box and Ideogram-JSON prompt builder cut away, no UI graph). Found on the way: `fromWorkflow` lost a
+  link through a bypassed node whose input is typed `IMAGE,MASK` (fixed, `recipes_workflow.js`); `comfyrefs.js`
+  `ENCODERS` and `loras.js` family `ming_image` (its CLIP type is `qwen_image`). MIT. Not built: boxes as Ming's JSON
+  caption (`canvas_settings` + `layers` with `cx, cy, w, h`; a third box schema beside `flux3` and `moss`), the local
+  prompt upsampler (Qwen3.8 27B), the Design-Layer decomposition (no ComfyUI template), RGBA (ComfyUI decodes RGB).
+  `docs/RECIPES.md` has the entries.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; the public texts say "coming soon"). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.
