@@ -8,6 +8,10 @@ the section for its version; `docs/` and the commit history hold the technical d
   depth map closes the picture in: creases, corners, the ground next to an object, the inside of a cup. The picture's
   own light keeps its own shadows. A new relight layer starts at 50 %; a relight layer saved before keeps its look (0 %).
   The relight command takes it as `ao`.
+- **Relight: a gobo from a layer.** A spot's *Gobo* can now be *From a layer*: the spot projects that layer's picture
+  across its beam, like a slide in a projector. White lets the light through, black and transparent stop it, so a
+  painted window, leaves cut from a photo or a logo become the pattern of the light. Hide the layer to see only the
+  light; a change to the layer shows in the light at once. In the relight command: `gobo: "layer"` with `gobo_layer`.
 - **New commands for agents and the assistant:** `crop_info` (what the next Generate sends: the crop, its edge, the
   emitted size, where each reference goes), `read_pixels` (the colour at a point, or a box's values, mean, range and
   histogram, of the picture or one layer), `read_manual` (the manual's chapters, one chapter, or a search),

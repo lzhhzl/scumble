@@ -343,7 +343,71 @@ export const KELVIN_PRESETS = Object.freeze([
     Object.freeze({ kelvin: 10000, label: "Blue sky" }),
 ]);
 
-export const SPOT_GOBOS = Object.freeze(["none", "blinds", "window", "leaves", "stripes"]);
+export const SPOT_GOBOS = Object.freeze(["none", "blinds", "window", "leaves", "stripes", "layer"]);
+
+// ---- a gobo from a layer (relight phase 2) ----------------------------------------------------------------------------
+// A spot whose gobo is "layer" projects the layer `gobo_layer` names: its pixels with its mask, fitted into a square
+// cell of RELIGHT_GOBO_CELL px (the four spots' cells in one 2 x 2 atlas, one texture), as luminance times alpha: white
+// and opaque lets the light through, black or transparent stops it (to 5 %, as the patterns). The square spans the
+// cone (its inner edge at the cell's middle of each side), its x along the picture's x and its y along the picture's
+// y, so a spot aimed straight at the picture shows the layer as it lies on the canvas; outside the square no light.
+
+/** A gobo cell's side in the atlas (the atlas is twice that on each side). */
+export const RELIGHT_GOBO_CELL = 512;
+
+/** The atlas value of an RGBA8 pixel: its luminance times its alpha, 0..255 (R = G = B = A). */
+export function goboFromRgba(rgba) {
+    const out = new Uint8Array(rgba.length);
+    for (let i = 0; i < rgba.length; i += 4) {
+        const v = Math.round((0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]) * rgba[i + 3] / 255);
+        out[i] = v; out[i + 1] = v; out[i + 2] = v; out[i + 3] = v;
+    }
+    return out;
+}
+
+/**
+ * A layer gobo's value 0..1 at the spot's square coordinates (x, y in -1..1 across the cone) in cell `cell` of the
+ * atlas (`{ data, w, h }`, RGBA8, bilinear at the texel centres as the shader's linear filter); 0 outside the square.
+ */
+export function goboLayerValue(atlas, cell, x, y) {
+    if (!atlas || !atlas.data || !(Math.abs(x) <= 1 && Math.abs(y) <= 1)) return 0;
+    const C = RELIGHT_GOBO_CELL;
+    const px = Math.max(0.5, Math.min(C - 0.5, (x * 0.5 + 0.5) * C)) + (cell % 2) * C;
+    const py = Math.max(0.5, Math.min(C - 0.5, (y * 0.5 + 0.5) * C)) + Math.floor(cell / 2) * C;
+    return sampleRgbaBilinear(atlas.data, atlas.w, atlas.h, px, py)[0] / 255;
+}
+
+/**
+ * The axes a layer gobo lies on, for a spot pointing along the unit `s`: x the picture's x without its part along s
+ * (the picture's y for a spot along x), y = x cross s. A spot along -z gives x = (1, 0, 0), y = (0, 1, 0).
+ */
+export function goboLayerAxes(sx, sy, sz) {
+    let ux = 1 - sx * sx, uy = -sx * sy, uz = -sx * sz;
+    if (Math.hypot(ux, uy, uz) < 1e-4) { ux = -sy * sx; uy = 1 - sy * sy; uz = -sy * sz; }
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    ux /= ul; uy /= ul; uz /= ul;
+    return [ux, uy, uz, uy * sz - uz * sy, uz * sx - ux * sz, ux * sy - uy * sx];
+}
+
+/**
+ * The shader's one texture for the AO map and the gobo atlas (a filter has ten sampler units, relight's maps take the
+ * rest): the AO map at the top left, the atlas below it at row `goboY`, each read clamped to its own part. Kept on the
+ * layer's cache under the two maps' keys; null when there is neither.
+ * @returns {{ data: Uint8Array, w: number, h: number, key: string, goboY: number }|null}
+ */
+export function relightAux(cache, ao, gobo) {
+    if (!ao && !gobo) return null;
+    const key = `${ao ? ao.key + "@" + ao.w + "x" + ao.h : "-"}|${gobo ? gobo.key : "-"}`;
+    if (cache && cache.aux && cache.aux.key === key) return cache.aux;
+    const w = Math.max(ao ? ao.w : 1, gobo ? gobo.w : 1), goboY = ao ? ao.h : 0, h = goboY + (gobo ? gobo.h : 0);
+    const data = new Uint8Array(w * h * 4);
+    const put = (src, y0) => { for (let y = 0; y < src.h; y++) data.set(src.data.subarray(y * src.w * 4, (y + 1) * src.w * 4), ((y0 + y) * w) * 4); };
+    if (ao) put(ao, 0);
+    if (gobo) put(gobo, goboY);
+    const aux = { data, w, h, key, goboY };
+    if (cache) cache.aux = aux;
+    return aux;
+}
 
 export const LIGHT_PRESETS = Object.freeze([
     Object.freeze({
@@ -689,7 +753,10 @@ export function normalizeLights(list, size = null) {
         const cone = Math.max(1, Math.min(89, Number.isFinite(coneVal) ? coneVal : 30));
         const edgeVal = Number(item.edge);
         const edge = Math.max(0, Math.min(100, Number.isFinite(edgeVal) ? edgeVal : 20));
-        const gobo = (typeof item.gobo === "string" && SPOT_GOBOS.includes(item.gobo)) ? item.gobo : "none";
+        let gobo = (typeof item.gobo === "string" && SPOT_GOBOS.includes(item.gobo)) ? item.gobo : "none";
+        // a layer gobo names its layer by id; without one it is no gobo
+        const goboLayer = gobo === "layer" && typeof item.gobo_layer === "string" ? item.gobo_layer.trim().slice(0, 200) : "";
+        if (gobo === "layer" && !goboLayer) gobo = "none";
 
         let aim = [Math.round(x), Math.round(y + 100)];
         if (Array.isArray(item.aim) && item.aim.length >= 2) {
@@ -715,6 +782,7 @@ export function normalizeLights(list, size = null) {
             cone,
             edge,
             gobo,
+            ...(gobo === "layer" ? { gobo_layer: goboLayer } : {}),
             aim,
         });
     }
@@ -1203,7 +1271,19 @@ export function shadePixel(srcRgba, normal, mapCoord, lights, params = null, fit
                 coneTerm = t * t * (3.0 - 2.0 * t);
             }
 
-            if (coneTerm > 0.0 && l.gobo && l.gobo !== "none") {
+            if (coneTerm > 0.0 && l.gobo === "layer") {
+                // a layer gobo (phase 2): only where its atlas cell is made (the layer exists); else no pattern
+                const rDirX = -dirX, rDirY = -dirY, rDirZ = -dirZ;
+                const zProj = rDirX * sDirX + rDirY * sDirY + rDirZ * sDirZ;
+                if (zProj > 1e-4 && l.goboAtlas && Number.isInteger(l.goboCell)) {
+                    const sinCone = Math.sqrt(Math.max(0.0, 1.0 - cosCone * cosCone));
+                    const invSpan = 1.0 / (zProj * (sinCone / Math.max(1e-4, cosCone)));
+                    const ax = goboLayerAxes(sDirX, sDirY, sDirZ);
+                    const gx = (rDirX * ax[0] + rDirY * ax[1] + rDirZ * ax[2]) * invSpan;
+                    const gy = (rDirX * ax[3] + rDirY * ax[4] + rDirZ * ax[5]) * invSpan;
+                    goboTerm = 0.05 + 0.95 * goboLayerValue(l.goboAtlas, l.goboCell, gx, gy);
+                }
+            } else if (coneTerm > 0.0 && l.gobo && l.gobo !== "none") {
                 const rDirX = -dirX, rDirY = -dirY, rDirZ = -dirZ;
                 const zProj = rDirX * sDirX + rDirY * sDirY + rDirZ * sDirZ;
                 if (zProj > 1e-4) {
@@ -1773,7 +1853,11 @@ export function applyRelight(src, params, info = {}) {
     const scaleAoX = aoW / map.w, scaleAoY = aoH / map.h;
 
     const fit = (info && (info.wholeStats?.fit || info.stats?.fit || cache?.fit)) || { l0: [0, 0, 1], ka: 1.0, kd: 0.0 };
-    const mappedLights = lightsList.map((l) => ({ ...l, ...lightToMap(l, map, { depth_scale: depthScale }), rgbLin: kelvinToRgb(l.color) }));
+    const goboAtlas = cache && cache.gobo && cache.gobo.data ? cache.gobo : null;
+    const mappedLights = lightsList.map((l, i) => ({
+        ...l, ...lightToMap(l, map, { depth_scale: depthScale }), rgbLin: kelvinToRgb(l.color),
+        ...(l && l.gobo === "layer" && goboAtlas && goboAtlas.cells && goboAtlas.cells[i] ? { goboAtlas, goboCell: i } : {}),
+    }));
     const scaleVisX = visW / map.w;
     const scaleVisY = visH / map.h;
     // SP6: the surface maps at each pixel's centre, as Deep paint samples them (inpaint_surfacefx.js)
@@ -1913,6 +1997,7 @@ export function applyRelight(src, params, info = {}) {
 }
 
 const RELIGHT_GLSL = `
+#define RELIGHT_GOBO_CELL ${RELIGHT_GOBO_CELL}
 float w_sstep(float a, float b, float x) {
     if (b <= a) return x >= b ? 1.0 : 0.0;
     float t = clamp((x - a) / (b - a), 0.0, 1.0);
@@ -2016,7 +2101,22 @@ vec3 rl_evalLight(
                 float gx = dot(rDir, uAxis) * invSpan;
                 float gy = dot(rDir, vAxis) * invSpan;
 
-                if (gobo_type < 1.5) {
+                if (gobo_type > 4.5) {
+                    // a layer gobo (phase 2): the picture's axes (goboLayerAxes), the cell gobo_type - 5 of the atlas
+                    vec3 uL = vec3(1.0, 0.0, 0.0) - sDir * sDir.x;
+                    if (length(uL) < 1e-4) uL = vec3(0.0, 1.0, 0.0) - sDir * sDir.y;
+                    uL = normalize(uL);
+                    vec3 vL = cross(uL, sDir);
+                    vec2 g = vec2(dot(rDir, uL), dot(rDir, vL)) * invSpan;
+                    float val = 0.0;
+                    if (abs(g.x) <= 1.0 && abs(g.y) <= 1.0) {
+                        float cell = gobo_type - 5.0;
+                        float C = float(RELIGHT_GOBO_CELL);
+                        vec2 pc = clamp((g * 0.5 + 0.5) * C, vec2(0.5), vec2(C - 0.5)) + vec2(mod(cell, 2.0), floor(cell / 2.0)) * C;
+                        val = texture(u_aux, (pc + vec2(0.0, u_auxAo.w)) / vec2(textureSize(u_aux, 0))).r;
+                    }
+                    goboTerm = 0.05 + 0.95 * val;
+                } else if (gobo_type < 1.5) {
                     float s = sin(gy * 16.0);
                     float w = clamp((s + 0.3) / 0.6, 0.0, 1.0);
                     goboTerm = 0.05 + 0.95 * (w * w * (3.0 - 2.0 * w));
@@ -2051,7 +2151,7 @@ vec4 shade(vec4 c, vec2 uv) {
 
     ivec2 normSize = textureSize(u_normals, 0);
     ivec2 visSize = textureSize(u_vis, 0);
-    ivec2 aoSize = textureSize(u_ao, 0);
+    ivec2 aoSize = ivec2(u_auxAo.xy);   // 0 x 0 without an AO map (relightAux: its part of u_aux)
     float ao = 1.0;
 
     if (normSize.x > 1 && normSize.y > 1) {
@@ -2059,7 +2159,7 @@ vec4 shade(vec4 c, vec2 uv) {
         vec4 nTex = texture(u_normals, suv_map);
         vec2 suv_vis = suv_map;
         vec4 vTex = visSize.x > 1 ? texture(u_vis, suv_vis) : vec4(1.0);
-        float aTex = aoSize.x > 1 ? texture(u_ao, suv_map).r : 1.0;
+        float aTex = aoSize.x > 0 ? texture(u_aux, clamp(suv_map * vec2(aoSize), vec2(0.5), vec2(aoSize) - 0.5) / vec2(textureSize(u_aux, 0))).r : 1.0;
 
         if (u_snap.x > 0.0) {
             vec2 q = mpx - 0.5;
@@ -2090,14 +2190,16 @@ vec4 shade(vec4 c, vec2 uv) {
                         ivec2 clpV = clamp(ivec2(floor(vec2(p) * (vec2(visSize) / vec2(normSize)))), ivec2(0), visSize - 1);
                         sdN += w * texelFetch(u_normals, clpN, 0);
                         sdV += w * texelFetch(u_vis, clpV, 0);
-                        ivec2 clpA = clamp(ivec2(floor(vec2(p) * (vec2(aoSize) / vec2(normSize)))), ivec2(0), aoSize - 1);
-                        sdA += w * texelFetch(u_ao, clpA, 0).r;
+                        if (aoSize.x > 0) {
+                            ivec2 clpA = clamp(ivec2(floor(vec2(p) * (vec2(aoSize) / vec2(normSize)))), ivec2(0), aoSize - 1);
+                            sdA += w * texelFetch(u_aux, clpA, 0).r;
+                        }
                     }
                 }
                 if (sw > 1e-6) {
                     nTex = mix(nTex, sdN / sw, k);
                     vTex = mix(vTex, sdV / sw, k);
-                    if (aoSize.x > 1) aTex = mix(aTex, sdA / sw, k);
+                    if (aoSize.x > 0) aTex = mix(aTex, sdA / sw, k);
                 }
             }
         }
@@ -2166,7 +2268,7 @@ vec4 shade(vec4 c, vec2 uv) {
     lsum += rl_evalLight(u_l3_pos, u_l3_col, u_l3_cone, u_l3_edge, u_lkind.w, u_lmask.w, u_lspec.w, u_lgobo.w, vis.a, normal, mpos);
 
     // the Occlusion (phase 2): the added light and the Ambient fill (shadePixel's aoT)
-    float aoT = 1.0 - u_aoStr * (1.0 - ao);
+    float aoT = 1.0 - u_auxAo.z * (1.0 - ao);
     lsum *= aoT;
     float amb = u_ambient * aoT;
 
@@ -2197,8 +2299,8 @@ export function registerRelightGL() {
             u_snap: "vec2",
             u_normals: "sampler2D",
             u_vis: "sampler2D",
-            u_ao: "sampler2D",
-            u_aoStr: "float",
+            u_aux: "sampler2D",
+            u_auxAo: "vec4",
             u_fit: "vec4",
             u_kd: "float",
             u_l0_pos: "vec4",
@@ -2266,7 +2368,6 @@ export function registerRelightGL() {
             } : DUMMY_VIS;
 
             const aoObj = pickAo(cache, info, p, map);
-            const aoSampler = aoObj ? { data: aoObj.data, width: aoObj.w, height: aoObj.h, channels: 4, linear: true, static: true, key: "relight:ao:" + aoObj.key } : DUMMY_VIS;
 
             const fit = (info && (info.wholeStats?.fit || info.stats?.fit || cache?.fit)) || { l0: [0, 0, 1], ka: 1.0, kd: 0.0 };
             const depthScaleMap = (depthScale / 100.0) * (map ? Math.max(map.w, map.h) : 1024);
@@ -2279,6 +2380,9 @@ export function registerRelightGL() {
             const lSpecs = [0, 0, 0, 0];
             const lGobos = [0, 0, 0, 0];
             const GOBOS = { none: 0, blinds: 1, window: 2, leaves: 3, stripes: 4 };
+            // a layer gobo is 5 + its cell, where the atlas holds the cell; else no pattern
+            const goboAtlas = cache && cache.gobo && cache.gobo.data ? cache.gobo : null;
+            const aux = relightAux(cache, aoObj, goboAtlas);
 
             for (let i = 0; i < 4; i++) {
                 const l = lightsList[i];
@@ -2314,7 +2418,7 @@ export function registerRelightGL() {
                     const shadowsStrength = (Number.isFinite(p.shadows) ? Number(p.shadows) : 60) / 100.0;
                     lMasks[i] = shadowsStrength;
                     lSpecs[i] = (Number.isFinite(l.specular) ? Number(l.specular) : 0) / 100.0;
-                    lGobos[i] = GOBOS[l.gobo] || 0;
+                    lGobos[i] = l.gobo === "layer" ? (goboAtlas && goboAtlas.cells && goboAtlas.cells[i] ? 5 + i : 0) : (GOBOS[l.gobo] || 0);
                 } else {
                     lPositions.push([0, 0, 0, 1]);
                     lColors.push([0, 0, 0, 0]);
@@ -2345,8 +2449,8 @@ export function registerRelightGL() {
                 u_snap: snap,
                 u_normals: normalsSampler,
                 u_vis: visSampler,
-                u_ao: aoSampler,
-                u_aoStr: aoObj ? relightAoStrength(p) : 0,
+                u_aux: aux ? { data: aux.data, width: aux.w, height: aux.h, channels: 4, linear: true, static: true, key: "relight:aux:" + aux.key } : DUMMY_VIS,
+                u_auxAo: [aoObj ? aoObj.w : 0, aoObj ? aoObj.h : 0, aoObj ? relightAoStrength(p) : 0, aux ? aux.goboY : 0],
                 u_fit: [fit.l0[0], fit.l0[1], fit.l0[2], fit.ka],
                 u_kd: fit.kd,
                 u_l0_pos: lPositions[0],

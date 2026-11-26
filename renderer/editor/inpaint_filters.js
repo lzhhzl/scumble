@@ -1308,7 +1308,7 @@ export const FILTERS = {
                 default: [],
                 schema: {
                     type: "array",
-                    description: "Up to 4 lights: [{ id, type, x, y, dist, intensity, color, diffusion, on, range?, cone?, edge?, aim? }]",
+                    description: "Up to 4 lights: [{ id, type, x, y, dist, intensity, color, diffusion, on, range?, cone?, edge?, aim?, gobo?, gobo_layer? }] (gobo none / blinds / window / leaves / stripes, or layer with gobo_layer a layer id)",
                     items: { type: "object" },
                 },
                 example: [{ id: "light_1", type: "point", x: 256, y: 256, dist: -30, intensity: 100, color: 5500, diffusion: 30, on: true }],

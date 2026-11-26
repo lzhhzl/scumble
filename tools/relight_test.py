@@ -1793,6 +1793,47 @@ JS = r"""
         await settle(ed);
     }
 
+    // Case gl (phase 2): a gobo from a layer. A spot aimed straight at the picture projects a layer (the whole picture
+    // of it, across the cone) white on its left half and empty on the right: the beam is bright where the layer is white and down to 5 % where it is empty, GL and
+    // CPU agree with the atlas, and painting the empty part white lights it there too (the pass is made again)
+    {
+        const keep = { ...fx.params };
+        const G = await commands.run("add_paint_layer", { name: "Gobo pattern" });
+        await commands.run("draw_shape", { kind: "rectangle", x: 0, y: 0, w: 300, h: H, fill_color: "#ffffff", layer: G.id });   // the picture's left half: the beam's left half (a slide in a projector)
+        await commands.run("set_layer", { layer: G.id, visible: false });
+        const spot = { id: "light_1", type: "spot", x: 150, y: 200, dist: -60, intensity: 150, color: 5500, diffusion: 0, cone: 30, edge: 10, range: 200, aim: [150, 200], gobo: "layer", gobo_layer: G.id, on: true };
+        const norm = RL.normalizeLights([spot], { width: W, height: H })[0];
+        check("gl: normalizeLights keeps the gobo's layer", norm.gobo === "layer" && norm.gobo_layer === G.id, norm);
+        check("gl: a layer gobo without a layer is no gobo", RL.normalizeLights([{ ...spot, gobo_layer: "" }])[0].gobo === "none");
+        fx.params = { ...fx.params, lights: [norm], original: 100, ambient: 10, shadows: 0, ao: 0 };
+        ed.markFilterChanged(fx);
+        ed.renderLayers();
+        ed.draw();
+        await settle(ed);
+        const atlas = fx._relight && fx._relight.gobo;
+        check("gl: the atlas holds the spot's cell", !!atlas && atlas.cells[0] === true && atlas.cells[1] === false && atlas.w === 2 * RL.RELIGHT_GOBO_CELL, atlas ? atlas.cells : null);
+        const flat1 = ed.flattenToCanvas({ forRun: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        const at = (d, x, y) => d[(y * W + x) * 4];
+        notes.gobo = { white: at(flat1, 120, 200), empty: at(flat1, 180, 200), plain: pxBase[(200 * W + 180) * 4] };
+        check("gl: the beam is bright where the layer is white", at(flat1, 120, 200) > pxBase[(200 * W + 120) * 4] + 20, notes.gobo);
+        check("gl: and nearly only the picture where the layer is empty", at(flat1, 180, 200) < at(flat1, 120, 200) - 15, notes.gobo);
+        const infoG = { ...ed.filterInfo(fx, { scale: 1, origin: [0, 0], full: [W, H], forRun: true }), maps: ed.maps, relight: fx._relight };
+        glVsCpu("gl: layer gobo GL vs CPU", "relight", base, fx.params, infoG, { max: 2, over2Pct: 0.2, mean: 1.0 });
+        // the gobo's layer changes: the empty part painted white, the beam lights it too
+        await commands.run("draw_shape", { kind: "rectangle", x: 300, y: 0, w: 300, h: H, fill_color: "#ffffff", layer: G.id });
+        await settle(ed);
+        const flat2 = ed.flattenToCanvas({ forRun: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        notes.gobo.after = at(flat2, 180, 200);
+        check("gl: a change of the gobo's layer reaches the light", Math.abs(at(flat2, 180, 200) - at(flat2, 120, 200)) <= 3 && at(flat2, 180, 200) > at(flat1, 180, 200) + 15, notes.gobo);
+        await commands.run("remove_layer", { layer: G.id });
+        await settle(ed);
+        const flat3 = ed.flattenToCanvas({ forRun: true }).getContext("2d").getImageData(0, 0, W, H).data;
+        check("gl: with its layer removed the spot shines without a pattern", !(fx._relight && fx._relight.gobo) && Math.abs(at(flat3, 180, 200) - at(flat3, 120, 200)) <= 3);
+        fx.params = keep;
+        ed.markFilterChanged(fx);
+        await settle(ed);
+    }
+
     // Case sh (the user, 2026-10-13): the highlight shoulder. A strong light on a bright gradient rolls off towards white
     // in both twins instead of a plateau at 255 (at 8213449 the picture plus the light clipped hard: 113,988 of the
     // 240,000 pixels at 255; with the shoulder none, the brightest 254).

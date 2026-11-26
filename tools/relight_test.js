@@ -1296,7 +1296,54 @@ async function main() {
     console.log("  PASS 27: the Occlusion darkens the added light and the fill in creases, never the picture's own light; old layers read 0");
 }
 
-    console.log("\nALL 27 RELIGHT TESTS PASSED CLEANLY!");
+// ------------------------------------------------------------------------------------------------
+// 28. A gobo from a layer (phase 2): normalizeLights keeps the layer's id only on a layer gobo and makes one without an
+//     id no gobo; the axes of a spot aimed straight at the picture are the picture's; the shader's one texture for the
+//     AO map and the atlas (relightAux) holds each at its place and is kept under their keys; a white cell lets the
+//     spot through and an empty one stops it to 5 %.
+// ------------------------------------------------------------------------------------------------
+{
+    const { goboLayerAxes, goboLayerValue, goboFromRgba, relightAux, RELIGHT_GOBO_CELL } = relight;
+    const fails = [];
+    const want = (ok, msg) => { if (!ok) fails.push(msg); };
+    const show = (v) => JSON.stringify(v);
+
+    const spot = { id: "light_1", type: "spot", x: 150, y: 200, dist: -60, intensity: 150, color: 5500, diffusion: 0, cone: 30, edge: 10, range: 200, aim: [150, 200], on: true };
+    const kept = normalizeLights([{ ...spot, gobo: "layer", gobo_layer: " layer_7 " }])[0];
+    want(kept.gobo === "layer" && kept.gobo_layer === "layer_7", `a layer gobo keeps its layer: ${show(kept)}`);
+    want(normalizeLights([{ ...spot, gobo: "layer" }])[0].gobo === "none", "a layer gobo without a layer is none");
+    want(!("gobo_layer" in normalizeLights([{ ...spot, gobo: "blinds", gobo_layer: "x" }])[0]), "a pattern gobo drops gobo_layer");
+
+    const ax = goboLayerAxes(0, 0, -1);
+    want(show(ax.map((v) => Math.round(v * 1000) / 1000 + 0)) === show([1, 0, 0, 0, 1, 0]), `frontal spot: the picture's axes, got ${show(ax)}`);
+    const side = goboLayerAxes(1, 0, 0);
+    want(Math.abs(side[1]) > 0.99, `a spot along x falls back to the picture's y: ${show(side)}`);
+
+    want(show(Array.from(goboFromRgba(new Uint8Array([255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 255])))) === show([255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0]), "goboFromRgba: luminance times alpha");
+
+    const C = RELIGHT_GOBO_CELL, atlas = { data: new Uint8Array(4 * C * C * 4), w: 2 * C, h: 2 * C, key: "g", cells: [true, false, false, false] };
+    for (let y = 0; y < C; y++) atlas.data.fill(255, (y * 2 * C) * 4, (y * 2 * C + C) * 4);   // cell 0 white
+    want(goboLayerValue(atlas, 0, 0, 0) === 1 && goboLayerValue(atlas, 1, 0, 0) === 0 && goboLayerValue(atlas, 0, 1.2, 0) === 0, "goboLayerValue: cell 0 white, cell 1 empty, 0 outside the square");
+    const ao = { data: new Uint8Array(3 * 2 * 4).fill(77), w: 3, h: 2, key: "a" };
+    const cache = {};
+    const aux = relightAux(cache, ao, atlas);
+    want(aux.w === 2 * C && aux.h === 2 + 2 * C && aux.goboY === 2, `aux layout: ${aux.w} x ${aux.h}, gobo at ${aux.goboY}`);
+    want(aux.data[0] === 77 && aux.data[(1 * aux.w + 2) * 4] === 77 && aux.data[3 * 4] === 0, "aux: the AO map at the top left, nothing beside it");
+    want(aux.data[(2 * aux.w) * 4] === 255 && aux.data[(2 * aux.w + C) * 4] === 0, "aux: the atlas from row goboY");
+    want(relightAux(cache, ao, atlas) === aux && relightAux(cache, null, null) === null, "aux: kept under the keys; none without either");
+
+    const lm = { ...spot, ...lightToMap({ ...kept, gobo_layer: "L" }, { w: 150, h: 100, data: new Uint16Array(15000).fill(10000), xf: [600, 0, 0, 400, 0, 0] }, { depth_scale: 50 }), gobo: "layer", rgbLin: kelvinToRgb(5500) };
+    const mz = (1 - 10000 / 65535) * 75;
+    const lit = shadePixel([128, 128, 128, 255], [0, 0, 1], [37.5, 50, mz], [{ ...lm, goboAtlas: atlas, goboCell: 0 }], { original: 100, ambient: 10, shadows: 0 });
+    const stopped = shadePixel([128, 128, 128, 255], [0, 0, 1], [37.5, 50, mz], [{ ...lm, goboAtlas: atlas, goboCell: 1 }], { original: 100, ambient: 10, shadows: 0 });
+    const plain = shadePixel([128, 128, 128, 255], [0, 0, 1], [37.5, 50, mz], [{ ...lm, gobo: "none" }], { original: 100, ambient: 10, shadows: 0 });
+    want(show(lit) === show(plain) && stopped[0] < lit[0] - 30 && stopped[0] > 128, `white cell = no gobo (${show(lit)} vs ${show(plain)}), an empty one stops it to 5 % (${show(stopped)})`);
+
+    assert.deepEqual(fails, [], "suite 28:" + String.fromCharCode(10) + "    " + fails.join(String.fromCharCode(10) + "    "));
+    console.log("  PASS 28: a layer gobo keeps its layer, lies on the picture's axes, shares one texture with the AO map, and stops the light where the layer is empty");
+}
+
+    console.log("\nALL 28 RELIGHT TESTS PASSED CLEANLY!");
     console.log("PASS");
 }
 

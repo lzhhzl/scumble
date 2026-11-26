@@ -841,6 +841,8 @@ export class FiltersPart {
             // a stroke on the layer is drawn over its pixels per pass (`ownPixelsFor`): every dab moves `pixelVersion`
             if (!forRun && this.liveStrokeOn(layer)) baseKey.push("stroke", this.pixelVersion);
         }
+        // relight's layer gobos (phase 2): the pass is made again when a gobo's layer changes
+        if (layer.filter === "relight" && typeof this.relightGoboSources === "function") baseKey.push("gobo", this.relightGoboSources(layer).key);
         const isEffectView = this.effectViewOf(layer, forRun);
         if (isEffectView) baseKey.push(true);
         if (layer.params && layer.params.limit) baseKey.push(!!plain);

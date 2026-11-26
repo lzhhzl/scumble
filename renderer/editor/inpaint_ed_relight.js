@@ -5,7 +5,7 @@ import { INTERACTIVE, NORMAL } from "./inpaint_pool.js";
 import { isTilePixels } from "./inpaint_tiles.js";
 import { editorPool, markStep } from "./inpaint_jobs.js";
 import { nextPartsSeq } from "./inpaint_encode.js";
-import { STRIPES_PER_WORKER, aoToRgba, cancelMarch, lightColorHex, lightToMap, marchOnPool, relightAoArgs, relightAoDepth, relightAoKey, relightAoStrength, relightDepthScale, relightMapKey, relightVisCurrent, relightVisKey } from "./inpaint_relight.js";
+import { RELIGHT_GOBO_CELL, STRIPES_PER_WORKER, aoToRgba, goboFromRgba, cancelMarch, lightColorHex, lightToMap, marchOnPool, relightAoArgs, relightAoDepth, relightAoKey, relightAoStrength, relightDepthScale, relightMapKey, relightVisCurrent, relightVisKey } from "./inpaint_relight.js";
 import { HANDLE_PX, makeCanvas, refBadge } from "./inpaint_consts.js";
 
 export class RelightPart {
@@ -304,6 +304,7 @@ export class RelightPart {
             pending: new Set(),
         });
 
+        this.relightGoboAtlas(layer, cache);
         const mapVersion = depthMap.dataVersion ?? depthMap.version ?? 0;   // the normals read the data alone
         const depthScale = relightDepthScale(layer.params);
         const sigma = Number.isFinite(layer.params?.sigma) ? Number(layer.params.sigma) : 2.0;
@@ -595,6 +596,55 @@ export class RelightPart {
             this.relightState.track(p);
         }
         if (!quick) this.dropQuickVis(layer);
+    }
+
+    /**
+     * What a relight layer's layer gobos read (phase 2), one part a light: the source layer's id and the versions of its
+     * pixels and mask, "-" for a light without one (off, not a spot, no such layer, a filter layer). `filterKey` takes
+     * it, so the pass is made again when a gobo's layer changes, and the atlas is keyed on it.
+     * @param {any} layer
+     * @returns {{ key: string, srcs: any[] }}
+     */
+    relightGoboSources(layer) {
+        const lights = Array.isArray(layer && layer.params && layer.params.lights) ? layer.params.lights : [];
+        const srcs = [null, null, null, null], parts = [];
+        for (let i = 0; i < 4; i++) {
+            const l = lights[i];
+            const src = l && l.on !== false && l.type === "spot" && l.gobo === "layer" && l.gobo_layer
+                ? (this.layers || []).find((x) => x.id === l.gobo_layer) : null;
+            if (!src || src === layer || src.kind === "filter" || !src.px) { parts.push("-"); continue; }
+            srcs[i] = src;
+            const ver = (o) => (o ? `${o.version ?? this.pixelVersion}.${o.chainEpoch || 0}` : "");
+            parts.push(`${src.id}:${ver(src.px)}:${src.maskPx && !src.maskOff ? ver(src.maskPx) : ""}`);
+        }
+        return { key: parts.join("|"), srcs };
+    }
+
+    /**
+     * The layer gobos' atlas of a relight layer (`_relight.gobo`, phase 2): each source layer with its mask fitted into
+     * its light's cell (inpaint_relight.js RELIGHT_GOBO_CELL), as luminance times alpha; made again when a source
+     * changes, null without any.
+     * @param {any} layer
+     * @param {any} cache
+     */
+    relightGoboAtlas(layer, cache) {
+        const { key, srcs } = this.relightGoboSources(layer);
+        if (!srcs.some(Boolean)) { cache.gobo = null; return; }
+        if (cache.gobo && cache.gobo.key === key) return;
+        const C = RELIGHT_GOBO_CELL;
+        const atlas = makeCanvas(2 * C, 2 * C), actx = atlas.getContext("2d", { willReadFrequently: true });
+        const cellCv = makeCanvas(C, C), cctx = cellCv.getContext("2d");
+        for (let i = 0; i < 4; i++) {
+            const src = srcs[i];
+            if (!src) continue;
+            const s = Math.min(C / Math.max(1, src.px.width), C / Math.max(1, src.px.height));
+            const w = src.px.width * s, h = src.px.height * s;
+            // a cell of its own: the mask's destination-in applies to the whole canvas it is drawn on
+            cctx.clearRect(0, 0, C, C);
+            this.drawLayerFitted(cctx, src, (C - w) / 2, (C - h) / 2, w, h);
+            actx.drawImage(cellCv, (i % 2) * C, Math.floor(i / 2) * C);
+        }
+        cache.gobo = { data: goboFromRgba(actx.getImageData(0, 0, 2 * C, 2 * C).data), w: 2 * C, h: 2 * C, key, cells: srcs.map(Boolean) };
     }
 
     /**
