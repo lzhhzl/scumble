@@ -513,14 +513,17 @@ A Relight layer illuminates your picture with up to four interactive light sourc
 - **Sun**: Casts parallel directional sunlight from a distant azimuth and elevation angle, illuminating the entire scene without radial falloff.
 - **Spot**: Projects a focused cone of light with adjustable cone angle, soft feathered boundary, and target aiming.
 - **Gobo patterns**: Spot lights support procedural gobo masks (*None*, *Blinds*, *Window*, *Leaves*, *Stripes*) that project architectural slats, window mullions, or foliage silhouettes into the beam.
+- **Gobo from a layer**: Pick *From a layer* in a spot's *Gobo* list, then the layer in the list beside it. The spot projects that layer's whole picture (with its mask) across its beam, like a slide in a projector: white lets the light through, black and transparent stop it. Paint a window frame, cut leaves from a photo or place a logo on a layer, then hide the layer to see only the light. A change to the layer shows in the light at once; when the layer is deleted, the spot shines without a pattern.
 - **Colour and temperature**: Set the light tint using Kelvin presets (Tungsten 2700 K, Halogen 3200 K, Fluorescent 4000 K, Daylight 5500 K, Overcast 6500 K, Shade 8000 K, Blue sky 10000 K) or a custom colour picker.
 - **Gloss (specular)**: Adds Blinn-Phong specular highlight reflection off 3D surface normals (0% to 100%, default 0%), enhancing eye catchlights, shiny surfaces, or moist skin without altering diffuse shadow tones.
 
-**Global parameters.** The relight filter row provides four master controls:
+**Global parameters.** The relight filter row provides these master controls:
 - **Original light**: Fades down the existing lighting in the original photograph (100% preserves original shading, 0% flattens shading) using an estimated ambient-diffuse reflectance decomposition.
 - **Ambient**: Sets the minimum fill floor so deep shadow recesses remain visible.
 - **Depth**: Adjusts the extrusion scale of the 3D surface normals generated from the depth map (5% to 200%).
 - **Shadows**: Enables screen-space raymarched cast shadows with contact hardening and soft penumbra. Setting the slider to 0 turns off shadow raymarching for instant rendering.
+- **Occlusion**: Darkens the light you add, and the *Ambient* fill, where the depth map closes the picture in: creases, corners, the ground next to an object, the inside of a cup. The picture's own light keeps its own shadows, so at *Original light* 100 with no light on nothing changes. A new Relight layer starts at 50%; a layer saved before this slider existed keeps its look at 0%.
+- **Perspective**: On a picture with surface maps (*Image › Surface Maps*), the picture and the lights are placed in metres in front of the camera the maps measured, instead of on the relief seen straight from above. A light near the camera then lights what is near more than what is far, its *Range* is in the scene's size, *Close/Far* moves it along its line of sight (the handle stays where the light is seen), and *Gloss* looks back at the camera. The cast shadows and the Occlusion still come from the depth map's relief. A Relight layer added to such a picture has it on; a layer saved before keeps its look.
 - **Surface maps**: On a picture with surface maps (see *Deep paint* below), the light lands on the picture's own colour and its reflections stay as they are, instead of on a colour estimated from the depth map. A Relight layer added to such a picture has it on; switch it off for the result of before.
 
 Where a strong light pushes a bright area past white, it rolls off softly towards white instead of clipping flat; parts of the picture the lights leave alone keep their exact values.

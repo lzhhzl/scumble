@@ -315,8 +315,13 @@ planning it. A new item gets its number and a few lines here; its research goes 
   `inpaint_ed_heal.js`, `infoRows` in `inpaint_ed_export.js`: shipped editor files, so the node's next build takes them);
   gate steps `item38_reads`, `item38_files`, `item38_paint` (commands), policy checks in `tools/assistant_test.js`.
   Not built: add_text refusing a family not in `list_fonts` (it falls back to a system font, which works).
-- 43: relight shipped in 0.1.47, on the surface maps since 0.1.56. Open (phase 2): a perspective camera, horizon AO,
-  gobos from a layer's mask, N3's 15k numbers with lights on; the five generative routes never ran live.
+- 43: relight shipped in 0.1.47, on the surface maps since 0.1.56. **Phase 2 built 2026-11-26, unreleased** (the
+  user: "mach weiter" after the recommended picks; commits `1687326e`, `655a1902`, `5e4b6a1a` and the docs after them):
+  *Occlusion* (horizon AO, Rust `horizon_ao`, ABI 47; new layers 50, saved ones 0), a gobo *From a layer* (one atlas, the
+  AO map and the atlas in one texture `relightAux`: the filter's ten sampler units were full), *Perspective* from MoGe-2's
+  point map (new layers on when it is there, saved ones off; the shadows and AO stay on the relief), N3 measured with
+  three lights (`docs/measurements/n3_2026-11-26/`); `docs/PLAN_RELIGHT_BUILD.md` §5.12 "Built 2026-11-26". Never judged
+  by eye by the user; the five generative routes never ran live. Open: a shadow march in perspective.
 - 44: grow the Rust kernels, no rewrite: the kernel update shipped in 0.1.54 (`docs/PLAN_WASM_BUILD.md`). New kernels
   by the same rules: measure first, the JS kernel stays the reference and fallback, one kernel per session.
 - 48: Canva Craft as an image model: text to image only, behind OAuth and a preview endpoint that public integrations
