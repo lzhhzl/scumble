@@ -62,7 +62,7 @@ export function activate(scumble) {
     }
     /**
      * The recipe's stand on boxes: { takes, name, schema } (takes: the core's own test, the one the Boxes switch shows by;
-     * schema: the format they go in, "flux3", "ideogram4" or "moss").
+     * schema: the format they go in, "flux3", "ideogram4", "ming" or "moss").
      */
     function recipeState() {
         const r = scumble.host.recipe;

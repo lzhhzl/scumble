@@ -437,8 +437,12 @@ planning it. A new item gets its number and a few lines here; its research goes 
   on ComfyUI 0.38+ core nodes, `cloud_ming_image` from Comfy's two templates (`tools/cloud_recipes.js` `marks`: the
   edit template's box and Ideogram-JSON prompt builder cut away, no UI graph). Found on the way: `fromWorkflow` lost a
   link through a bypassed node whose input is typed `IMAGE,MASK` (fixed, `recipes_workflow.js`); `comfyrefs.js`
-  `ENCODERS` and `loras.js` family `ming_image` (its CLIP type is `qwen_image`). MIT. Not built: boxes as Ming's JSON
-  caption (`canvas_settings` + `layers` with `cx, cy, w, h`; a third box schema beside `flux3` and `moss`), the local
+  `ENCODERS` and `loras.js` family `ming_image` (its CLIP type is `qwen_image`). MIT. **Boxes on Comfy Cloud built 2026-11-28,
+  unreleased, not run** (`options.boxes: "ming"`, main's `boxes.js` `captionMing`: the caption the templates write,
+  `canvas_settings` + `layers` with `cx, cy, w, h`, the prompt as the base layer; New, Text, Keep on an edit; Generate
+  new switches the upsampler off while boxes go, the text route's `boxParams` `80:76|switch`; `tools/boxes_test.js`
+  6c). Not built: Ming boxes on the user's ComfyUI (the Inpaint Canvas node's Python port `boxes_rows.py` would need a
+  `ming` writer, so a node release), the local
   prompt upsampler (Qwen3.8 27B), the Design-Layer decomposition (no ComfyUI template), RGBA (ComfyUI decodes RGB).
   `docs/RECIPES.md` has the entries.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and

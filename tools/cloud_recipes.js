@@ -66,7 +66,10 @@ const MANIFEST = [
         marks: { "49": { title: "Scumble crop" }, "80:57": { title: "Scumble prompt", cut: "prompt" }, "80:26": { title: "Scumble seed" }, "344": { title: "Scumble result" } },
         changed: "Comfy's template without its box and JSON prompt builder: the prompt goes into Text Encode Ming Image Edit as written.",
         text: "t2i/image_ming_image_01_design_t2i.json", limits: { step: 16 }, sizes: [1024, 1536, 2048],
-        about: "Ming Image 0.1 Design, inclusionAI's 6B model for designed pictures with a lot of text in them (posters, interface screens, infographics): renders the crop again from the prompt, one picture, at the crop's size. It was trained for text to image, not on edit instructions: describe the picture you want as a whole, the words to render in quotes. Generate new makes a new image with its text-to-image template, whose prompt upsampler (on, Qwen3.8 27B) writes your request as the model's JSON layout first. The template's settings: 12 steps, CFG 1, the LCM sampler for the edit and euler for a new image. ComfyUI decodes RGB only, so no transparent background. Ming Image's weights and code are MIT." },
+        // boxes as Ming's own caption (main's boxes.js captionMing); on Generate new the upsampler's switch goes off while
+        // they go, as it would rewrite the caption
+        boxes: "ming", textBoxParams: { "80:76|switch": false },
+        about: "Ming Image 0.1 Design, inclusionAI's 6B model for designed pictures with a lot of text in them (posters, interface screens, infographics): renders the crop again from the prompt, one picture, at the crop's size. It was trained for text to image, not on edit instructions: describe the picture you want as a whole, the words to render in quotes. Generate new makes a new image with its text-to-image template, whose prompt upsampler (on, Qwen3.8 27B) writes your request as the model's JSON layout first. With the Boxes switch on, your New, Text and Keep boxes go as that layout instead, and the upsampler is switched off for the run. The template's settings: 12 steps, CFG 1, the LCM sampler for the edit and euler for a new image. ComfyUI decodes RGB only, so no transparent background. Ming Image's weights and code are MIT." },
     { file: "edit/image_qwen_image_edit_2509.json", id: "cloud_qwen_image_edit_2509", name: "Qwen Image Edit 2509 (Comfy Cloud)",
         about: "Qwen Image Edit 2509 with its 4-step Lightning LoRA: the crop and a second picture (the Original or your first reference layer)." },
     // Comfy's "Image Edit (Flux.2 Dev)": the crop is its picture, and the new image takes the crop's size
@@ -117,11 +120,12 @@ function build(m, info) {
     // a graph Scumble titled and cut runs other than the template's UI graph shows: no UI graph, so the ComfyUI window
     // opens the graph that runs (laid out from the API prompt)
     if (m.marks) variant.options = Object.fromEntries(Object.entries(variant.options).filter(([k]) => k !== "workflow"));
+    if (m.boxes) variant.options = { ...variant.options, boxes: m.boxes };   // the format the boxes go in (main's boxes.js)
     if (variant.text) variant.text = { ...variant.text, model, sizes: m.sizes || SIZES };   // a text-to-image template
     if (m.text) {
         // the same model's text-to-image template as this recipe's text route (Generate new)
         const t = read(m.text, m.name, info).providers.comfycloud;
-        variant.text = { model, options: t.options, sizes: m.sizes || SIZES };
+        variant.text = { model, options: { ...t.options, ...(m.boxes ? { boxes: m.boxes } : {}), ...(m.textBoxParams ? { boxParams: m.textBoxParams } : {}) }, sizes: m.sizes || SIZES };
         variant.note += ` Generate new: ${t.note}`;
     }
     const stitch = variant.edit === false ? "" : " Scumble crops and stitches.";

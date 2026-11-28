@@ -12,6 +12,9 @@ the section for its version; `docs/` and the commit history hold the technical d
   *Ming Image 0.1 Design (Comfy Cloud)* does both on your Comfy Cloud key, with Comfy's prompt upsampler in front of a
   new picture. Describe the picture you want, the words to render in quotes; the model was trained for text to image,
   not on edit instructions. ComfyUI decodes RGB only, so the model's transparent backgrounds do not come through.
+  On Comfy Cloud the *Boxes* go as Ming's own layout caption: the prompt describes the whole picture, each New, Text
+  or Keep box becomes a layer in its place (Move, Remove and From reference stay out, the Boxes section says so), and
+  on a new picture Comfy's prompt upsampler is switched off while boxes go, since it would rewrite them.
   Built from Comfy's own templates; not run from Scumble yet.
 - **Fixed:** importing a workflow with a bypassed *Resize Image/Mask* node (its input takes an image or a mask) lost
   the link through it, so the node after it got no picture.

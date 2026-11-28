@@ -767,7 +767,14 @@ recipe has no UI graph (`options.workflow`), so the ComfyUI window lays out the 
 size (the template's *Resize Image/Mask* is bypassed: `GetImageSize` reads the crop through it), steps of 16, the
 LCM sampler; Generate new on the text-to-image template with its prompt upsampler switched on (TextGenerateV2 on
 Qwen3.8 27B w4a8 writes the request as Ming's JSON caption), `euler`, long sides 1024 to 2048; Comfy Cloud has the
-0.1 Design int8 files only), `cloud_moss_image_edit` (MOSS-Image Edit, 0.1.52, item 50,
+0.1 Design int8 files only. Boxes, `options.boxes: "ming"` on both routes (2026-11-28, not run): main's `boxes.js`
+`captionMing` writes the caption the edit template's subgraph and the upsampler's system prompt describe, `{ canvas_settings:
+{ aspect_ratio: "7:9, 896 × 1152 px", ambient_lighting: "", image_style: "" }, layers: [...] }`, the prompt as the
+whole-canvas base layer, then one layer per New, Text (`Text layer reading "...". ` first) and Keep box (an edit only;
+one without a description stays out), each `{ description, coordinates: "cx: .., cy: .., w: .., h: ..",
+hierarchy_and_relation, color_specs: [] }`; Move, Remove and From stay out with a note. On Generate new the text
+route's `boxParams` `{ "80:76|switch": false }` turn the upsampler's ComfySwitchNode off while the caption goes, so
+it reaches CLIP Text Encode as written), `cloud_moss_image_edit` (MOSS-Image Edit, 0.1.52, item 50,
 `docs/PLAN_LORAS.md` LR7: `image_moss_image_edit`, read from Comfy-Org/workflow_templates (frontend 1.57.1, every widget
 value named, so the two MOSS classes keep theirs), with `image_moss_image_t2i` as its text route: the crop into its one
 `LoadImage`, `ImageScaleToTotalPixels` to 1 MP in steps of 16, `GetImageSize` into the latent, so the answer comes at

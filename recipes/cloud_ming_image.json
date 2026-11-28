@@ -4,7 +4,7 @@
   "task": "edit",
   "name": "Ming Image 0.1 Design (Comfy Cloud)",
   "family": "Comfy Cloud",
-  "description": "Ming Image 0.1 Design, inclusionAI's 6B model for designed pictures with a lot of text in them (posters, interface screens, infographics): renders the crop again from the prompt, one picture, at the crop's size. It was trained for text to image, not on edit instructions: describe the picture you want as a whole, the words to render in quotes. Generate new makes a new image with its text-to-image template, whose prompt upsampler (on, Qwen3.8 27B) writes your request as the model's JSON layout first. The template's settings: 12 steps, CFG 1, the LCM sampler for the edit and euler for a new image. ComfyUI decodes RGB only, so no transparent background. Ming Image's weights and code are MIT. Runs on your Comfy Cloud key. Scumble crops and stitches. Comfy's template as Comfy Cloud has it; not run on Comfy Cloud from Scumble yet.",
+  "description": "Ming Image 0.1 Design, inclusionAI's 6B model for designed pictures with a lot of text in them (posters, interface screens, infographics): renders the crop again from the prompt, one picture, at the crop's size. It was trained for text to image, not on edit instructions: describe the picture you want as a whole, the words to render in quotes. Generate new makes a new image with its text-to-image template, whose prompt upsampler (on, Qwen3.8 27B) writes your request as the model's JSON layout first. With the Boxes switch on, your New, Text and Keep boxes go as that layout instead, and the upsampler is switched off for the run. The template's settings: 12 steps, CFG 1, the LCM sampler for the edit and euler for a new image. ComfyUI decodes RGB only, so no transparent background. Ming Image's weights and code are MIT. Runs on your Comfy Cloud key. Scumble crops and stitches. Comfy's template as Comfy Cloud has it; not run on Comfy Cloud from Scumble yet.",
   "default": "comfycloud",
   "providers": {
     "comfycloud": {
@@ -268,7 +268,8 @@
           "SamplerCustomAdvanced",
           "VAEDecode"
         ],
-        "save": "344"
+        "save": "344",
+        "boxes": "ming"
       },
       "settings": [],
       "limits": {
@@ -2588,6 +2589,10 @@
               "VHS_KeepIntermediate": true
             },
             "version": 0.4
+          },
+          "boxes": "ming",
+          "boxParams": {
+            "80:76|switch": false
           }
         },
         "sizes": [
