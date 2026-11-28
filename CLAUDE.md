@@ -145,6 +145,8 @@ written down anywhere.
 - **The Store update for 0.1.60:** `dist/Scumble-0.1.60.msix` with `dist/store-listing/whats-new-0.1.60.txt` (the
   user's upload; 0.1.58's and 0.1.59's were never uploaded, this one replaces them).
 - **The live node folder** to `6371e0c` (a fast-forward from `f7f278f`; it reloads the node in the running ComfyUI).
+- **Node 0.4.2** (`ming_caption`, item 78): `dist/node_ming` `029744d`, unpushed; its push publishes to the Comfy
+  Registry (the `pyproject.toml` bump), so only on the user's word, best with the next app release.
 - **The six merged agent worktrees** and their `worktree-agent-*` branches: remove them (asked, no answer; a
   `node_modules` junction goes first with `cmd //c rmdir`).
 - **The reply on issue #14** (item 74).
@@ -441,8 +443,15 @@ planning it. A new item gets its number and a few lines here; its research goes 
   unreleased, not run** (`options.boxes: "ming"`, main's `boxes.js` `captionMing`: the caption the templates write,
   `canvas_settings` + `layers` with `cx, cy, w, h`, the prompt as the base layer; New, Text, Keep on an edit; Generate
   new switches the upsampler off while boxes go, the text route's `boxParams` `80:76|switch`; `tools/boxes_test.js`
-  6c). Not built: Ming boxes on the user's ComfyUI (the Inpaint Canvas node's Python port `boxes_rows.py` would need a
-  `ming` writer, so a node release), the local
+  6c). **Boxes on the user's ComfyUI built 2026-11-28, unreleased, not run** (app `6b31f74f`): both local recipes
+  declare `boxes: { schema: "ming" }` (`pos|text`, `pos|prompt`), a run takes that input from the node's new tail output
+  `ming_caption` (`comfyprompt.boxOutputName`, `boxPromptSlot(info, name)`, the refusal names 0.4.2). **The node 0.4.2
+  is committed in the clone `dist/node_ming` (`029744d`, on `6371e0c`), not pushed, no release** (on the user's word;
+  a push of `pyproject.toml` publishes to the Registry): `boxes_rows.py` `caption_ming` / `ming_output` (`_measure`
+  shared with `node_outputs`), held to `tools/boxes_vectors.json`'s `ming` vectors (copied to its `tests/`; `js_fixed3`
+  rounds ties up as `toFixed`), `nodes.py` shows Ming's notes when only `ming_caption` is wired (`_linked_outputs`); 77
+  Python tests, `node_test` PASS; the clone needs `core.autocrlf true` (F:\canvas's working copies of some font files
+  are CRLF). Not built: the local
   prompt upsampler (Qwen3.8 27B), the Design-Layer decomposition (no ComfyUI template), RGBA (ComfyUI decodes RGB).
   `docs/RECIPES.md` has the entries.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
