@@ -321,7 +321,10 @@ the Cloud copy writes it into the copy's variant (`detach`), and `tools/cloud_re
   by number, named `image {n}`: the node puts a picture block ahead of the text with no name; `comfyrefs.js` `byRank`),
   with the VAE (the pictures go into the sequence as clean frames), and the LCM sampler (`SamplerLCM` 1.02 to 1).
   The template's edit builds the prompt as Ming's JSON caption (`canvas_settings` and `layers` with `cx, cy, w, h`)
-  from boxes drawn in the graph and an Ideogram JSON; the recipe sends the prompt as written, and Ming's own repository
+  from boxes drawn in the graph and an Ideogram JSON; both recipes declare `boxes: { schema: "ming", input: "pos|text" }`
+  (`pos|prompt` on the edit one), so a run that sends boxes takes that input from the Inpaint Canvas node's
+  `ming_caption` output (node 0.4.2, `boxes_rows.py` `caption_ming`, held to `captionMing` by
+  `tools/boxes_vectors.json`'s `ming` vectors; `comfyprompt.boxOutputName`), and without boxes the prompt goes as written. Ming's own repository
   has no edit task (text to image and layer decomposition), so an edit prompt describes the result. LoRA family
   `ming_image` (`loras.js` `recipeFamily` by the edit encoder or a `ming_image` model file, since the CLIP type says
   Qwen). Files from `Comfy-Org/Ming-Image` (0.1 and 0.2 Design, int8 and bf16; the 0.2 bf16 file is named

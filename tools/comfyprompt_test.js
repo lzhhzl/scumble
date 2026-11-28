@@ -257,6 +257,29 @@ async function main() {
             && eq(C.nameBoxTokens(null, () => "x"), []) && C.nameBoxTokens([{ desc: "@img12 x" }], (n) => `<p${n}>`)[0].desc === "<p12> x", short(out));
     });
 
+    // Ming Image (item 78): both local recipes read the node's ming_caption (0.4.2) at their text encoder's prompt
+    await section("boxes: Ming Image's ming_caption", async () => {
+        const OUTS = ["crop_image", "crop_mask", "image", "mask", "stitch_info", "crop_width", "crop_height", "prompt", "control_image", "denoise", "seed", "mode", "negative",
+            "setting_1", "setting_2", "setting_3", "setting_4", "setting_5", "setting_6", "setting_7", "setting_8"];
+        const t = norm("ming_image_local"), e = norm("ming_image_edit_local"), k = norm("flux3_klein_local");
+        check("ming_image_local and ming_image_edit_local declare ming; they read ming_caption, FLUX 3 and MOSS box_prompt",
+            C.localBoxSchema(t) === "ming" && C.localBoxSchema(e) === "ming" && C.boxOutputName(t) === "ming_caption" && C.boxOutputName(e) === C.MING_CAPTION
+            && C.boxOutputName(k) === "box_prompt" && C.boxOutputName(norm("moss_image_local")) === "box_prompt" && C.boxOutputName(null) === "box_prompt");
+        check("boxPromptSlot by name: ming_caption 23 on node 0.4.2, -1 on 0.4.1 (box_prompt and elements only)",
+            C.boxPromptSlot({ InpaintCanvas: { output_name: [...OUTS, "box_prompt", "elements", "ming_caption"] } }, "ming_caption") === 23
+            && C.boxPromptSlot({ InpaintCanvas: { output_name: [...OUTS, "box_prompt", "elements"] } }, "ming_caption") === -1
+            && C.boxPromptSlot({ InpaintCanvas: { output_name: [...OUTS, "box_prompt", "elements", "ming_caption"] } }) === 21);
+        const before = [clone(t), clone(e)];
+        const pt = clone(t.prompt), pe = clone(e.prompt);
+        const ok = C.wireBoxPrompt(pt, t, 23) && C.wireBoxPrompt(pe, e, 23);
+        const dt = linksOf(pt).filter((l) => !linksOf(t.prompt).includes(l)), de = linksOf(pe).filter((l) => !linksOf(e.prompt).includes(l));
+        check("wireBoxPrompt takes pos.text (text) and pos.prompt (edit) from ming_caption (23), nothing else, the recipes untouched",
+            ok && eq(dt, ["pos.text -> canvas:23"]) && eq(de, ["pos.prompt -> canvas:23"]) && eq([t, e], before), short({ dt, de }));
+        check("an older node's sentence names ming_caption and 0.4.2",
+            /^Ming Image Design Edit \(ComfyUI\) sends the boxes through the Inpaint Canvas node's ming_caption output, .*update the Inpaint Canvas node to 0\.4\.2 or newer /.test(C.oldNodeBoxes(e))
+            && /box_prompt output, .*0\.4\.1 or newer/.test(C.oldNodeBoxes(k)), C.oldNodeBoxes(e));
+    });
+
     // MOSS-Image (item 47): the boxes go as its JSON layout through ComfyUI's MOSSImageLayoutPrompt, fed by the node's
     // elements output (the one after box_prompt); the positive prompt then reads the layout node
     await section("boxes: MOSS-Image's layout", async () => {

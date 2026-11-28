@@ -1171,7 +1171,7 @@ async function main() {
             const k = all.find((r) => r.id === "flux3_klein_local");
             check("flux3_klein_local keeps its boxes through list() (normalize), without a warning",
                 !!k && eq(k.boxes, BOXES) && !warned.some((w) => /boxes/.test(w)), short({ boxes: k && k.boxes, warned }));
-            const others = all.filter((r) => r.boxes !== undefined && r.id !== "flux3_klein_local" && r.id !== "moss_image_local").map((r) => r.id);
+            const others = all.filter((r) => r.boxes !== undefined && r.id !== "flux3_klein_local" && r.id !== "moss_image_local" && !/^ming_image(_edit)?_local$/.test(r.id)).map((r) => r.id);
             check("no other shipped recipe declares boxes", !others.length, others.join(", "));
             // MOSS-Image: the layout node ComfyUI's MOSSImageLayoutPrompt is, wired to the node's elements by a run that sends boxes
             const MOSS = { schema: "moss", input: "pos|text", layout: "layout" };
@@ -1666,10 +1666,11 @@ async function main() {
         let t, e;
         try { t = recipes._normalize(rawFile("ming_image_local.json")); e = recipes._normalize(rawFile("ming_image_edit_local.json")); } finally { console.warn = warn; }
         const classesOf = (g) => [...new Set(Object.values(g).map((n) => n.class_type))].sort();
-        check("ming_image_local and ming_image_edit_local read without a warning; the text one edit false, the edit one refs image {n} over 4 slots; each needs exactly its graph's classes; no boxes, upsampler, LoRAs or Generate new route",
+        check("ming_image_local and ming_image_edit_local read without a warning; the text one edit false, the edit one refs image {n} over 4 slots; each needs exactly its graph's classes; boxes in Ming's caption at the text encoder's prompt; no upsampler, LoRAs or Generate new route",
             !warned.length && t.mode === "local" && t.edit === false && e.mode === "local" && e.edit === true && eq(e.refs, { name: "image {n}", slots: 4 })
             && eq([...t.needs].sort(), classesOf(t.prompt)) && eq([...e.needs].sort(), classesOf(e.prompt)) && e.needs.includes("TextEncodeMingImageEdit")
-            && [t, e].every((r) => r.boxes === undefined && r.upsampler === undefined && r.loras === undefined && r.newImage === undefined), short({ warned, t: t.needs, e: e.needs }));
+            && eq(t.boxes, { schema: "ming", input: "pos|text" }) && eq(e.boxes, { schema: "ming", input: "pos|prompt" })
+            && [t, e].every((r) => r.upsampler === undefined && r.loras === undefined && r.newImage === undefined), short({ warned, t: t.needs, e: e.needs }));
         const lacking = [t, e].flatMap((r) => Object.entries(r.prompt).filter(([, n]) => !info[n.class_type]).map(([id, n]) => `${r.id} ${id} ${n.class_type}`));
         check("every class of both graphs but the canvas node's has its spec in the node list", eq(lacking, ["ming_image_local canvas InpaintCanvas", "ming_image_edit_local canvas InpaintCanvas"]), short(lacking));
         const probs = [...specProblems(t.prompt, info).map((p) => `text ${p}`), ...specProblems(e.prompt, info).map((p) => `edit ${p}`)];

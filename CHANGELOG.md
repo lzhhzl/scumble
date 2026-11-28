@@ -14,7 +14,9 @@ the section for its version; `docs/` and the commit history hold the technical d
   not on edit instructions. ComfyUI decodes RGB only, so the model's transparent backgrounds do not come through.
   On Comfy Cloud the *Boxes* go as Ming's own layout caption: the prompt describes the whole picture, each New, Text
   or Keep box becomes a layer in its place (Move, Remove and From reference stay out, the Boxes section says so), and
-  on a new picture Comfy's prompt upsampler is switched off while boxes go, since it would rewrite them.
+  on a new picture Comfy's prompt upsampler is switched off while boxes go, since it would rewrite them. Both
+  recipes on your ComfyUI take the boxes the same way, through the Inpaint Canvas node's new `ming_caption` output
+  (node 0.4.2 or newer; an older node is named in the refusal, with how to update it).
   Built from Comfy's own templates; not run from Scumble yet.
 - **Fixed:** importing a workflow with a bypassed *Resize Image/Mask* node (its input takes an image or a mask) lost
   the link through it, so the node after it got no picture.
