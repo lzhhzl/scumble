@@ -470,7 +470,18 @@ planning it. A new item gets its number and a few lines here; its research goes 
   `images` while *Send the mask* is on, 9 pictures with it and 10 without; `match_first_image` on an edit; Mode,
   Grounding auto / force / off; `output_format` png), `tools/flux31_test.js` in the `recipes` gate, docs/RECIPES.md
   "FLUX 3.1 Image". To check at the release: the mask's encoding, whether 9 counts the crop, the default mode, the
-  safety range, the `bounding_boxes` item shape (the boxes go as prompt rows until then).
+  safety range, the `bounding_boxes` item shape (the boxes go as prompt rows until then). Seen live 2026-12-02 (the
+  Renault deck run): a prompt naming the Renault diamond logo came back 422 "Request Moderated", reason "Protected
+  Content"; the same zone described as a "diamond-shaped badge" ran.
+- 80: Gemini 4 Neon for the assistant (the user, 2026-12-02: "am besten mit gemini neon... haben wir das modell schon ?
+  ansonsten für nächstes update hinzufügen",
+  https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/guides/gemini-4-neon). **Not in the model list.**
+  It ran on 2026-12-02 as a custom row of `settings.llm.models` (`{provider: "gemini", model: "gemini-4-neon",
+  assistant: true, vision: true}`) on the user's Google key, in the test profile `dist/live-keys`, driving the Renault
+  retouch with Approve everything; the usage note says "no published price for gemini-4-neon". To build: a shipped row
+  for Google and OpenRouter (`google/gemini-4-neon`), its price, a check of its tool-call limits against the Gemini
+  adapter (`gemini.js`, the smaller cap of `isGemini`). The test profile still had `assistant.maxSteps` 25 from before
+  0.1.59 (raised to 100 by hand); a stored value below the new default is kept, so older profiles stop at 25.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; the public texts say "coming soon"). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.
