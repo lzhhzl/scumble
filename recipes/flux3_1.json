@@ -4,7 +4,7 @@
   "name": "FLUX 3.1 Image",
   "family": "Black Forest Labs",
   "refs": { "name": "image {n}" },
-  "description": "Black Forest Labs' FLUX 3.1 Image: edits of the crop with its mask (only the selection is repainted) and up to eight more pictures, new images from the prompt with up to ten reference images. Adapter written from the provider's field list before the release (2026-12-02), never run.",
+  "description": "Black Forest Labs' FLUX 3.1 Image: edits of the crop with its mask (only the selection is repainted) and up to eight more pictures, new images from the prompt with up to ten reference images. Adapter written from the provider's field list before the release (2026-12-02); an edit with the mask ran live the same day.",
   "default": "bfl",
   "providers": {
     "bfl": {
@@ -42,7 +42,7 @@
           "spec": [["auto", "force", "off"], { "default": "auto" }]
         }
       ],
-      "note": "Edit of the crop with its mask: the crop is image 1, the mask says where to repaint, then the Original and the reference layers (image 2 ..), nine pictures at most with the mask, ten without it, each at least 256 px a side. The answer takes the crop's shape (match_first_image); the size is a tier picked from the crop (1k about 1 MP, 2k about 4 MP, 4k about 16 MP). Mode fast is quicker, quality is the full model. There is no seed, so two runs differ, and the model expands the prompt itself. Grounding lets it search the web and images for the prompt before it renders (auto: when it thinks it helps, force: always, off: never). The Boxes switch under the prompt sends the document's boxes as bounding boxes in the prompt, as for FLUX 3 Image. Written from the field list before the release, never run.",
+      "note": "Edit of the crop with its mask: the crop is image 1, the mask says where to repaint, then the Original and the reference layers (image 2 ..), nine pictures at most with the mask, ten without it, each at least 256 px a side. The answer takes the crop's shape (match_first_image); the size is a tier picked from the crop (1k about 1 MP, 2k about 4 MP, 4k about 16 MP). Mode fast is quicker, quality is the full model. There is no seed, so two runs differ, and the model expands the prompt itself. Grounding lets it search the web and images for the prompt before it renders (auto: when it thinks it helps, force: always, off: never). The Boxes switch under the prompt sends the document's boxes as bounding boxes in the prompt, as for FLUX 3 Image. Written from the field list before the release; an edit with the mask ran live on 2026-12-02.",
       "text": {
         "sizes": [1024, 2048, 4096],
         "refs": {},

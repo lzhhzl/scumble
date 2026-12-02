@@ -7,8 +7,8 @@ the section for its version; `docs/` and the commit history hold the technical d
 - **FLUX 3.1 Image** on your Black Forest Labs key. It takes your selection as a mask and repaints only that part of
   the crop (*Send the mask*, on by default), with up to eight more pictures beside it (nine without the mask); the
   answer keeps the crop's shape. *Mode* picks quality or fast, *Grounding* auto, force or off. Generate new takes up
-  to ten reference images, and the *Boxes* go into the prompt as for FLUX 3 Image. Built from Black Forest Labs'
-  field list before the release; not run from Scumble yet.
+  to ten reference images, and the *Boxes* go into the prompt as for FLUX 3 Image. An edit with the mask ran from
+  Scumble the day before the release; Generate new and runs without the mask have not run yet.
 - **Ming Image Design on your ComfyUI and on Comfy Cloud.** inclusionAI's 6B model for designed pictures with a lot of
   text in them (posters, interface screens, infographics, packaging), MIT-licensed. *Ming Image Design (ComfyUI)* makes
   new pictures with *Generate new*; *Ming Image Design Edit (ComfyUI)* renders the selection again from the prompt,

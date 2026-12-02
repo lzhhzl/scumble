@@ -1838,7 +1838,12 @@ except for the seed.
 
 `recipes/flux3_1.json` (2026-12-02), id `flux3_1`, family Black Forest Labs, one variant `bfl`, model `flux-3.1-image`
 (POST `https://api.bfl.ai/v1/flux-3.1-image`, `x-key`, the submit and poll of FLUX 3). **Written the day before the
-release from the field list the user had from BFL; BFL's OpenAPI had no 3.1 yet, and nothing has run against it.**
+release from the field list the user had from BFL; BFL's OpenAPI had no 3.1 yet.** One edit ran live on 2026-12-02
+(the user's third key; the first answered "Your organization does not have access to this endpoint", the second "Not
+authenticated"): the crop 512 x 450 with its mask, Mode quality, Grounding auto, safety 2, in 17 s; BFL took the body
+as sent (no 422), answered `output_mp` 4.19 at `resolution` 2k and named a seed, and the masked area was repainted, so
+white is the part to repaint (an inverted reading would have kept the cat). Not run: Generate new, Send the mask off,
+references beside the mask.
 `options.schema: "flux31"` routes it through `flux3.js` (`isFlux3` true for the host, the poll and the info; `isFlux31`
 for the body). What differs from FLUX 3 Image:
 
@@ -1858,8 +1863,7 @@ for the body). What differs from FLUX 3 Image:
   known; boxes go into the prompt as `boxes: "flux3"` rows, as for FLUX 3), `version`, `webhook_url`,
   `webhook_secret`, `user`.
 
-Tested in plain Node by `tools/flux31_test.js` (run by the `recipes` gate). To check at the release: the mask's
-encoding (white or black for repaint, the crop's size), whether 9 counts the crop, the default mode, the range of
+Tested in plain Node by `tools/flux31_test.js` (run by the `recipes` gate). Still to read in BFL's docs: whether 9 counts the crop, the default mode, the range of
 `safety_tolerance`, and the shape of a `bounding_boxes` item (a native box route would replace the prompt rows).
 
 ### Krea 3 Edit
