@@ -454,6 +454,13 @@ planning it. A new item gets its number and a few lines here; its research goes 
   are CRLF). Not built: the local
   prompt upsampler (Qwen3.8 27B), the Design-Layer decomposition (no ComfyUI template), RGBA (ComfyUI decodes RGB).
   `docs/RECIPES.md` has the entries.
+- 79: FLUX 3.1 Image (the user, 2026-12-02: "es wird morgen flux image 3.1 released, kannst du es vorbereiten. reines
+  api modell.", with BFL's field list). **Built 2026-12-02, unreleased, not run**: `recipes/flux3_1.json` (bfl only,
+  `flux-3.1-image`, `options.schema: "flux31"`), the 3.1 branch of `flux3.js` (`isFlux31`, `maskGoes`: the mask beside
+  `images` while *Send the mask* is on, 9 pictures with it and 10 without; `match_first_image` on an edit; Mode,
+  Grounding auto / force / off; `output_format` png), `tools/flux31_test.js` in the `recipes` gate, docs/RECIPES.md
+  "FLUX 3.1 Image". To check at the release: the mask's encoding, whether 9 counts the crop, the default mode, the
+  safety range, the `bounding_boxes` item shape (the boxes go as prompt rows until then).
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; the public texts say "coming soon"). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.

@@ -1174,6 +1174,7 @@ of the request, and each family has its own word for it (the vendors' prompting 
   | `nano_banana_2`, `_pro` · WaveSpeed | 14 | https://wavespeed.ai/docs/docs-api/google/google-nano-banana-2-edit, `…-pro-edit` ("0 ~ 14 items") |
   | `grok_imagine` · fal | 5 | https://fal.ai/models/xai/grok-imagine-image/v2.0/edit/api ("A maximum of 5 images are supported.") |
   | `flux3` · bfl | 10 | https://docs.bfl.ai/flux_3/flux3_image_overview (`images`: 1 to 10, the crop included; read on 2026-10-01) |
+  | `flux3_1` · bfl | 10, 9 with the mask | the field list the user had from BFL before the release ("images (up to 10; 9 with mask)", 2026-12-02; no public page yet) |
   | `p_h3_image` · WaveSpeed | 9 | https://wavespeed.ai/models/wavespeed-ai/p-h3-image/edit (`images` 1 to 9, the first edited; read 2026-11-06) |
 
   The Replicate pages that say "reference images" are read as the length of the `image_input` list, which carries
@@ -1832,6 +1833,34 @@ variants of the 2.5 pair, the 2.6 shapes without the Complexity row; WaveSpeed's
 variant became a fill with the mask beside the image list, and it carries an `accepts` list (WaveSpeed's schemas are
 strict and name no seed). `tools/refs_layout_test.js` compares these WaveSpeed text runs with the requests before 26f
 except for the seed.
+
+### FLUX 3.1 Image
+
+`recipes/flux3_1.json` (2026-12-02), id `flux3_1`, family Black Forest Labs, one variant `bfl`, model `flux-3.1-image`
+(POST `https://api.bfl.ai/v1/flux-3.1-image`, `x-key`, the submit and poll of FLUX 3). **Written the day before the
+release from the field list the user had from BFL; BFL's OpenAPI had no 3.1 yet, and nothing has run against it.**
+`options.schema: "flux31"` routes it through `flux3.js` (`isFlux3` true for the host, the poll and the info; `isFlux31`
+for the body). What differs from FLUX 3 Image:
+
+- **The mask.** An edit sends `mask` (`b64(req.mask)`, the PNG of the stitch, white where to repaint, the crop's size)
+  beside `images` while the variant accepts `mask` and the *Send the mask* row (`use_mask`, on by default) is on;
+  read as FLUX Fill's convention, the encoding is not confirmed. With the mask the cap is 9 pictures (the crop
+  included), without it 10 (`maxOf`, `maskGoes`); the layout puts the mask in its own field, not counted, so the
+  preview's cap follows the switch. A text run sends no mask.
+- **The shape.** An edit sends `aspect_ratio: "match_first_image"` (the crop is image 1, so no preset widening and
+  `limits` stay the generic ones) and the tier by area (1k / 2k / 4k, as FLUX 3); `info.fit` "stretch". A text run
+  sends the nearest of the 15 presets and the tier, as FLUX 3. The other values of the list (1MP .. 16MP, hd / fhd /
+  qhd / uhd, `auto`, width / height) are not sent.
+- **The rows.** Mode `quality` / `fast` (Scumble's default quality; the API's is not known), Grounding `auto` /
+  `force` / `off` (a combo; a boolean from an agent reads as auto / off), Safety tolerance 0 to 4 (2), *Send the
+  mask* on the edit shape only.
+- `output_format: "png"` always (the API's default is JPEG). Not sent: `bounding_boxes` (the item shape is not
+  known; boxes go into the prompt as `boxes: "flux3"` rows, as for FLUX 3), `version`, `webhook_url`,
+  `webhook_secret`, `user`.
+
+Tested in plain Node by `tools/flux31_test.js` (run by the `recipes` gate). To check at the release: the mask's
+encoding (white or black for repaint, the crop's size), whether 9 counts the crop, the default mode, the range of
+`safety_tolerance`, and the shape of a `bounding_boxes` item (a native box route would replace the prompt rows).
 
 ### Krea 3 Edit
 

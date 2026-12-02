@@ -508,6 +508,10 @@ the chevron click to open the swap menu and the first Escape to close it. While 
 bash tools/run_gates.sh 26c-it --offline --tiles on editor`. The hover and drag steps call `Page.bringToFront` first:
 synthetic pointer events are unreliable while a real mouse is over the window (see the flakes below).
 
+FLUX 3.1 Image (`flux3.js`'s 3.1 branch, `recipes/flux3_1.json`, docs/RECIPES.md "FLUX 3.1 Image"): `node tools/flux31_test.js`
+(plain Node, run by the `recipes` gate): the mask beside `images` and its switch, the 9 / 10 caps, `match_first_image`,
+the combo rows, Generate new, FLUX 3 unchanged, every body against the field list of 2026-12-02 (no served schema yet).
+
 FLUX 3 Image (`electron/main/providers/flux3.js`, `recipes/flux3.json`, `docs/PLAN_FLUX3.md`): `node tools/flux3_test.js`
 (plain Node, a scripted api.bfl.ai, 101 checks) pins the recipe as `recipes.js` serves it (two Settings rows on each
 shape, no `selection_box` since S3d), the body against the released

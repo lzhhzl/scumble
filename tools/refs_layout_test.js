@@ -1540,7 +1540,9 @@ async function main() {
                 const es = { recipe: s.recipe, provider: s.provider, variant: s.variant, channel: s.channel };
                 const e0 = requestFor(es, fixturesFor(s.provider, s.variant.model, 0, 0));
                 let editMax;
-                try { editMax = p.layout({ ...e0 }).max; } catch (err) { editMax = `threw: ${err.message}`; }
+                // FLUX 3.1 (flux3.js maskGoes): an edit's mask costs a picture (9 with it, 10 without); a text run sends none
+                const maskless = name === "flux3_1/bfl";
+                try { editMax = p.layout(maskless ? { ...e0, mask: null } : { ...e0 }).max; } catch (err) { editMax = `threw: ${err.message}`; }
                 if (editMax !== own) bad.push(`the text route's max is ${own}, the edit layout's ${editMax}`);
             }
             const shapeReq = { provider: s.provider, model: req.model, kind: "text", fields: req.fields, options: req.options, params: req.params, count: 1, refName: req.refName, refsMax: req.refsMax };
