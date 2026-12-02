@@ -141,6 +141,16 @@ written down anywhere.
 - **Counts:** 135 MCP tools on `main` (124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
+- **0.1.61 prepared** (2026-12-02, for 2026-12-03 with FLUX 3.1 Image's release; the user: "kannst weiter für release
+  morgen vorbereiten ?"): CHANGELOG section and `package.json` (`ff92f4b1`), `npm run dist`, `dist:portable`, exe gates
+  `rel61-exe` side by side (tiles: `clip`, `comfyview`, `layered` failed as listed flakes, green one at a time
+  `rel61r-t-*`; canvas all green), `dist/Scumble-0.1.61.msix`, `dist/store-listing/whats-new-0.1.61.txt`, the post's
+  draft `dist/plans/post-0.1.61.ts.txt` (its `time` from the published release). The node 0.4.2 in `dist/node_ming`
+  (`05fdf93`, the 0.1.61 editor build, unpushed: its push publishes to the Registry). **FLUX 3.1 has never answered**:
+  the user's old BFL key got "Your organization does not have access to this endpoint", a new one "Not
+  authenticated" (2026-12-02); the user writes to BFL (host, mask format, bounding_boxes). The key sits in the test
+  profile `dist/live-keys`. Before the tag: one live run there, then push, tag, the chain of `docs/RELEASING.md`.
+
 **Open: the user's step or word**
 - **The Store update for 0.1.60:** `dist/Scumble-0.1.60.msix` with `dist/store-listing/whats-new-0.1.60.txt` (the
   user's upload; 0.1.58's and 0.1.59's were never uploaded, this one replaces them).
