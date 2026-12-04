@@ -20,7 +20,7 @@
 //   POST {FLUX3_BASE}/v1/flux-3.1-image  header x-key
 //        { prompt, images (up to 10, up to 9 with a mask: the mask counts as image 10), mask (base64 PNG at image 1's
 //          aspect ratio; image 1 is the target: white may change, black is kept verbatim, grey blends, so a wide grey
-//          band ghosts), aspect_ratio (the 15 presets | "match_first_image" | "auto"), resolution ("1k" | "2k" | "4k"
+//          band ghosts: Scumble sends the stitch's mask in black and white, hardMaskPng), aspect_ratio (the 15 presets | "match_first_image" | "auto"), resolution ("1k" | "2k" | "4k"
 //          besides 1MP..16MP, hd .. uhd, "match_first_image", "auto"), width / height (not sent),
 //          bounding_boxes (up to 32: { id, bbox, desc } on a new image, { id, from, src_bbox, tgt_bbox, desc } on an
 //          edit, [y_min, x_min, y_max, x_max] in 0..1; boxes.js rowsFlux31), grounding ("auto" | "force" | "off", off
@@ -313,7 +313,7 @@ async function body(req, endpoint, ctx) {
         for (const pic of pics) list.push(await pictureOf(pic, ctx, label));
         out[o.field] = list;
     }
-    if (withMask) out.mask = b64(req.mask);
+    if (withMask) out.mask = b64(hardMaskPng(req.mask, ctx));
     const shape = shapeOf(req);
     out.aspect_ratio = shape.aspect;
     out.resolution = shape.resolution;
@@ -328,6 +328,37 @@ async function body(req, endpoint, ctx) {
     // the document's boxes (boxes.js rowsFlux31, set by index.js); 3.0 gets them in the prompt
     if (o.v31 && Array.isArray(req.boundingBoxes) && req.boundingBoxes.length) out.bounding_boxes = req.boundingBoxes;
     return out;
+}
+
+/** Mask values from this up (of 255) are white in the mask FLUX 3.1 gets, the rest black. */
+const HARD_MASK_FROM = 13;
+
+/**
+ * FLUX 3.1's mask without its grey band, in place: the stitch's denoise mask (grown and feathered) as black and white,
+ * white wherever it is at least HARD_MASK_FROM / 255. BFL's docs: grey blends old and new, and a wide grey band ghosts
+ * the changes that reach into it; the soft edge is the stitch's own (its composite mask lies inside this white area).
+ * `b` is { width, height, data } in BGRA (or RGBA: a grey picture is the same either way). Returns the count of white
+ * pixels.
+ */
+function hardenMask(b) {
+    const d = b.data;
+    let white = 0;
+    for (let i = 0; i < d.length; i += 4) {
+        const v = d[i + 1] >= HARD_MASK_FROM ? 255 : 0;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+        if (v) white++;
+    }
+    return white;
+}
+
+/** The mask PNG for FLUX 3.1, hardened (hardenMask); as it came when the context cannot decode it (a test's). */
+function hardMaskPng(png, ctx) {
+    if (!ctx || typeof ctx.bitmap !== "function" || typeof ctx.fromBitmap !== "function") return png;
+    const b = ctx.bitmap(png);
+    if (!b) return png;
+    hardenMask(b);
+    return ctx.fromBitmap(b);
 }
 
 /** What the stitch and the log learn about a request's size: { aspect, resolution, fit }. */
@@ -351,6 +382,7 @@ function textLayout(req) {
 module.exports = {
     FLUX3_BASE, FLUX3_ACCEPTS, FLUX3_PARAMS, FLUX31_ACCEPTS, FLUX31_MAX_WITH_MASK, FLUX31_GROUNDING, FLUX31_MODES, FLUX3_MAX_IMAGES, FLUX3_IMAGES_FIELD, FLUX3_ASPECTS, FLUX3_TIERS, FLUX3_PICTURE,
     isFlux3, isFlux31, maskGoes, maxOf, body, infoOf, layout, textLayout, _tierOf: tierOf, _shapeOf: shapeOf,
+    hardenMask, HARD_MASK_FROM,
     // FLUX 3 on fal (fal.js `sizing: "flux3"`): the same rules with the host's presets
     shapeOf, safetyOf, switchOf,
 };

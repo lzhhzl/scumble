@@ -1854,8 +1854,10 @@ for the body). What differs from FLUX 3 Image:
   target, white may change, black is kept verbatim from it, grey blends (a wide grey band "ghosts" changes that reach
   into it), at image 1's aspect ratio; base64 or a URL. With the mask the cap is 9 pictures, the crop included (the
   mask counts as image 10), without it 10 (`maxOf`, `maskGoes`); the layout puts the mask in its own field, so the
-  preview's cap follows the switch. A text run sends no mask. Scumble's mask is the stitch's denoise mask, whose
-  feathered band is wide on a large selection: a harder mask for this route is an open question.
+  preview's cap follows the switch. A text run sends no mask. Since 2026-12-04 (the user: "ja, mach es so") the
+  stitch's denoise mask goes in black and white (`hardMaskPng` / `hardenMask`: white from 13 of 255 up, decoded and
+  encoded by the context's `bitmap` / `fromBitmap`), so the feathered band is repainted in full and no grey band ghosts
+  on BFL's side; the soft edge is the stitch's composite mask, which lies inside that white area.
 - **The shape.** An edit sends `aspect_ratio: "match_first_image"` (the crop is image 1, so no preset widening and
   `limits` stay the generic ones) and the tier by area (1k / 2k / 4k, as FLUX 3); `info.fit` "stretch". A text run
   sends the nearest of the 15 presets and the tier, as FLUX 3. The other values of the list (1MP .. 16MP, hd / fhd /

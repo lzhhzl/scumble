@@ -8,7 +8,8 @@ the section for its version; `docs/` and the commit history hold the technical d
   the crop (*Send the mask*, on by default), with up to eight more pictures beside it (nine without the mask); the
   answer keeps the crop's shape. *Mode* picks quality or fast, *Grounding* (a web and image search before it renders)
   is off, auto or force, off by default as on BFL's side. Generate new takes up to ten reference images, and the
-  *Boxes* go in the model's own box field, each named in the prompt as `<id>`. Checked against BFL's published docs;
+  *Boxes* go in the model's own box field, each named in the prompt as `<id>`. The mask goes to the model in plain
+  black and white, so nothing half-old, half-new is left at the selection's edge; Scumble blends the edge itself. Checked against BFL's published docs;
   an edit with the mask ran from Scumble the day before the release, Generate new, runs without the mask and the boxes
   have not run yet.
 - **Ming Image Design on your ComfyUI and on Comfy Cloud.** inclusionAI's 6B model for designed pictures with a lot of

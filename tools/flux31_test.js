@@ -222,6 +222,16 @@ const ASPECTS = [...flux3.FLUX3_ASPECTS, "match_first_image", "auto"];
     x = await run(editReq(), "edit", { status: "No Card Generated" });
     check("No Card Generated ends the poll as a failure", /No Card Generated/.test(x.err || ""), x.err);
 
+    const mk = (vals) => ({ width: vals.length, height: 1, data: Uint8Array.from(vals.flatMap((v) => [v, v, v, 255])) });
+    const hb = mk([0, 5, 12, 13, 40, 128, 254, 255]);
+    const white = flux3.hardenMask(hb);
+    check("the mask goes black and white: white from 13 of 255 up (the feathered band repainted, the stitch blends it)",
+        white === 5 && eq(Array.from(hb.data.filter((_, i) => i % 4 === 0)), [0, 0, 0, 255, 255, 255, 255, 255]) && hb.data.every((v, i) => i % 4 !== 3 || v === 255), short(Array.from(hb.data)));
+    let seen = null;
+    const fakeCtx = { bitmap: () => mk([0, 100, 255]), fromBitmap: (b) => { seen = Array.from(b.data.filter((_, i) => i % 4 === 0)); return Buffer.from("HARD"); } };
+    const hbody = await flux3.body(editReq(), V.model, fakeCtx);
+    check("body() sends the hardened mask when the context decodes it", eq(seen, [0, 255, 255]) && Buffer.from(hbody.mask, "base64").toString() === "HARD", short(seen));
+
     console.log("\n--- 7. every 3.1 body against the field list ---");
     const bad = [];
     for (const b of BODIES) {
