@@ -60,6 +60,7 @@ const PROVIDERS = {
     bfl: require("./bfl"),
     openai: require("./openai"),
     gemini: require("./gemini"),
+    apiyi: require("./apiyi"),
     replicate: require("./replicate"),
     wavespeed: require("./wavespeed"),
     comfycloud: require("./comfycloud"),

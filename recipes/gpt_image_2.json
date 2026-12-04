@@ -296,6 +296,109 @@
         "refs": {}
       }
     },
+    "apiyi": {
+      "model": "gpt-image-2",
+      "input": "fill",
+      "options": {
+        "max_images": 16
+      },
+      "settings": [
+        {
+          "index": 1,
+          "key": "quality",
+          "label": "Quality",
+          "spec": [
+            [
+              "auto",
+              "low",
+              "medium",
+              "high"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "key": "size",
+          "label": "Size",
+          "spec": [
+            [
+              "auto",
+              "1024x1024",
+              "1536x1024",
+              "1024x1536"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "key": "background",
+          "label": "Background",
+          "spec": [
+            [
+              "auto",
+              "opaque",
+              "transparent"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "key": "output_format",
+          "label": "File format",
+          "spec": [
+            [
+              "png",
+              "webp",
+              "jpeg"
+            ],
+            {
+              "default": "png"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "key": "output_compression",
+          "label": "Compression",
+          "spec": [
+            "INT",
+            {
+              "default": 85,
+              "min": 0,
+              "max": 100,
+              "step": 5
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "key": "moderation",
+          "label": "Moderation",
+          "spec": [
+            [
+              "auto",
+              "low"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        }
+      ],
+      "note": "Via apiyi (https://api.apiyi.com), an OpenAI-compatible gateway: same /v1/images/edits and /v1/images/generations body as OpenAI, Authorization: Bearer with an apiyi key. Background \"transparent\" asks for a cut-out with a real alpha channel: the result layer keeps it instead of the selection's composite mask, and colour match is skipped. PNG or WebP only. Not run against the live API yet.",
+      "text": {
+        "refs": {}
+      }
+    },
     "fal": {
       "model": "openai/gpt-image-2/edit",
       "input": "fill",

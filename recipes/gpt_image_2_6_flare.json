@@ -142,6 +142,141 @@
         "refs": {}
       }
     },
+    "apiyi": {
+      "model": "gpt-image-2.6-flare",
+      "input": "fill",
+      "options": {
+        "max_images": 16
+      },
+      "settings": [
+        {
+          "index": 1,
+          "key": "quality",
+          "label": "Quality",
+          "spec": [
+            [
+              "auto",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "key": "size",
+          "label": "Size",
+          "spec": [
+            [
+              "auto",
+              "1024x1024",
+              "1536x1024",
+              "1024x1536"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "key": "complexity",
+          "label": "Complexity",
+          "spec": [
+            [
+              "low",
+              "medium",
+              "high"
+            ],
+            {
+              "default": "high"
+            }
+          ]
+        },
+        {
+          "index": 5,
+          "key": "background",
+          "label": "Background",
+          "spec": [
+            [
+              "auto",
+              "opaque",
+              "transparent"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        },
+        {
+          "index": 6,
+          "key": "output_format",
+          "label": "File format",
+          "spec": [
+            [
+              "png",
+              "webp",
+              "jpeg"
+            ],
+            {
+              "default": "png"
+            }
+          ]
+        },
+        {
+          "index": 7,
+          "key": "output_compression",
+          "label": "Compression",
+          "spec": [
+            "INT",
+            {
+              "default": 85,
+              "min": 0,
+              "max": 100,
+              "step": 5
+            }
+          ]
+        },
+        {
+          "index": 8,
+          "key": "moderation",
+          "label": "Moderation",
+          "spec": [
+            [
+              "auto",
+              "low"
+            ],
+            {
+              "default": "auto"
+            }
+          ]
+        }
+      ],
+      "note": "Via apiyi (https://api.apiyi.com), an OpenAI-compatible gateway: same /v1/images/edits and /v1/images/generations body as OpenAI, Authorization: Bearer with an apiyi key. Complexity is how much the model plans before it draws: low is faster and cheaper for simple edits, high suits dense scenes and lettering. Background \"transparent\" asks for a cut-out with a real alpha channel: the result layer keeps it instead of the selection's composite mask, and colour match is skipped. PNG or WebP only. Not run against the live API yet.",
+      "limits": {
+        "max": 3840,
+        "step": 16,
+        "pixels": 8294400,
+        "minPixels": 655360,
+        "ratio": 3
+      },
+      "text": {
+        "sizes": [
+          1024,
+          1536,
+          2048,
+          2560,
+          3072,
+          3840
+        ],
+        "refs": {}
+      }
+    },
     "fal": {
       "model": "openai/gpt-image-2.6/flare/edit",
       "input": "fill",

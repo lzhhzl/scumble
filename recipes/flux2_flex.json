@@ -134,6 +134,56 @@
         "refs": {}
       }
     },
+    "apiyi": {
+      "model": "flux-2-flex",
+      "input": "edit",
+      "settings": [
+        {
+          "index": 1,
+          "key": "steps",
+          "label": "Steps",
+          "spec": [
+            "INT",
+            {
+              "default": 50,
+              "min": 1,
+              "max": 50
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "key": "guidance",
+          "label": "Guidance",
+          "spec": [
+            "FLOAT",
+            {
+              "default": 2.5,
+              "min": 1,
+              "max": 10,
+              "step": 0.1
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "key": "safety_tolerance",
+          "label": "Safety tolerance",
+          "spec": [
+            "INT",
+            {
+              "default": 2,
+              "min": 0,
+              "max": 6
+            }
+          ]
+        }
+      ],
+      "note": "Via apiyi (https://api.apiyi.com): the FLUX model runs behind apiyi's OpenAI-style /v1/images/generations endpoint (input_image ~ input_image_8 as data URLs, Authorization: Bearer with an apiyi key); the answer is a URL downloaded at once. Instruction edit of the crop plus the reference layers, no mask input: the stitch keeps the selection. For area-directed edits set Fill to green and Original on, and say \"fill the green area\". Up to eight pictures. Not run against the live API yet.",
+      "text": {
+        "refs": {}
+      }
+    },
     "fal": {
       "model": "fal-ai/flux-2-flex/edit",
       "input": "edit",
