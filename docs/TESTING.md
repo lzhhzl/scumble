@@ -1078,6 +1078,14 @@ Known flakes; **re-run before believing any of these**:
   the three steps by `SCUMBLE_EDITOR_ONLY`, and the full `editor` on tiles (149 steps, 215 s). Ruled out: the history
   change (its own test and every other gate green; the steps that failed read no undo state).
 
+- 2026-12-04 (0.1.61's exe gates again, `rel61b-exe`, both backends side by side, after FLUX 3.1's provider fixes):
+  `log`, `glb` (tiles) and `layered` (canvas) green on the serial rerun (`rel61b-r-on`, `rel61b-r-off`); `comfyview`
+  (28 of 29, the control step: Ctrl+Shift+L reached no menu), `layered` (tiles) and `videoframe` (`one_frame_step_crosses_the_cut`,
+  a different symptom each run: a black frame, a step of 0.064 s) stayed red against the exe on three serial runs while
+  the user worked at the machine, and `videoframe` passed from the dev tree (`rel61b-vdev`). Ruled out: the code under
+  test (no renderer file changed since the green `rel61-exe` of the same version; the changes were main-process
+  provider code).
+
 - 2026-11-20 (0.1.59's exe gates, `rel59-exe`, both backends side by side): `log` `status_kinds` (the blink still on
   after 8 s, both sides), `generate` `cancel_and_a_closed_tab_add_nothing` (canvas, the deadline's take-off),
   `videoframe` (a frame callback timed out: an occluded window, both sides), `clip` "base off the view" (the view
