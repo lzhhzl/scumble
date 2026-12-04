@@ -148,8 +148,7 @@ written down anywhere.
   (canvas) green serially, `comfyview` (the control step), `layered` (tiles) and `videoframe` stayed red against the exe
   while the user worked at the machine (`docs/TESTING.md`, 2026-12-04). The post `v0-1-61` is live (`Portfolio_vercel`
   `ba2f417`, Vercel success, manual synced), node 0.4.2 pushed (`ComfyUI-InpaintCanvas` `05fdf93`, Registry Pending),
-  `INPAINT_CANVAS_REF` moved, `server.json` 0.1.61 committed (the MCP Registry publish waits for the user's device
-  login). Built: `dist/Scumble-0.1.61.msix`, `dist/store-listing/whats-new-0.1.61.txt` (the user's upload).
+  `INPAINT_CANVAS_REF` moved, the MCP Registry has 0.1.61 (a new device login). Built: `dist/Scumble-0.1.61.msix`, `dist/store-listing/whats-new-0.1.61.txt` (the user's upload).
   `DenRakEiw/flux_3_api` 1.1.0 (Flux 3.1 Image) was **flagged** by the Registry's scan as 1.0.0 was: `os.environ.get`
   of the keys and `requests.get` of the result URL (`flux3_client.py`, `llm_client.py`).
 
