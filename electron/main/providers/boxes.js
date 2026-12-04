@@ -34,6 +34,9 @@ const BOX_ID = /^(?!ref_image_[0-9]+$)[a-z][a-z0-9]*(?:_[a-z][a-z0-9]*)*_[1-9][0
 /** The longest description a row carries (the renderer folds to the same). */
 const DESC_MAX = 400;
 
+/** Boxes per FLUX 3.1 request (its bounding_boxes field). */
+const FLUX31_MAX_BOXES = 32;
+
 /** The schema the variant declares for boxes (`options.boxes`), or null when the route takes none. */
 function schemaOf(req) {
     const s = req && req.options && req.options.boxes;
@@ -429,7 +432,27 @@ function applyBoxes(req, lay) {
     // a New box without a description leaves the model to guess what goes there (the panel warns of it before)
     const bare = rows.filter((r, i) => boxes[i].kind === "new" && !r.desc).map((r) => r.id);
     const notes = bare.length ? [`${bare.length === 1 ? "Box" : "Boxes"} ${bare.join(", ")} went without a description: the model guesses what goes there.`] : [];
+    // FLUX 3.1 takes the rows in a field of its own (bounding_boxes); the prompt keeps the caption's sentences
+    if (req.options && req.options.schema === "flux31") return { prompt, rows, notes, params: null, field: rowsFlux31(rows) };
     return { prompt: `${prompt} ${JSON.stringify(rows)}`, rows, notes, params: null };
 }
 
-module.exports = { SCHEMAS, KINDS, BOX_ID, DESC_MAX, schemaOf, checkBoxes, grid, frameName, pictureName, rowsFlux3, instructionFlux3, captionFlux3, captionIdeogram4, captionMing, whereWords, wayWords, applyBoxes, namesReferences, _descOf: descOf };
+/**
+ * FLUX 3.1's `bounding_boxes` from the FLUX 3 rows (docs.bfl.ml/flux_3_1/flux31_image_bounding_boxes, read 2026-12-04):
+ * the same [y_min, x_min, y_max, x_max] boxes in 0..1 instead of the 0 to 1000 grid; a new object is from "target" with
+ * no src_bbox (sending both answers 422), a removed one keeps tgt_bbox null; at most 32 boxes.
+ */
+function rowsFlux31(rows) {
+    if (rows.length > FLUX31_MAX_BOXES) throw new Error(`FLUX 3.1 Image takes at most ${FLUX31_MAX_BOXES} boxes; this run has ${rows.length}: nothing was sent.`);
+    const f = (g) => (g == null ? null : g.map((v) => v / 1000));
+    return rows.map((r) => {
+        const out = { id: r.id };
+        if ("bbox" in r) out.bbox = f(r.bbox);
+        else if (r.from == null) { out.from = "target"; out.tgt_bbox = f(r.tgt_bbox); }
+        else { out.from = r.from; out.src_bbox = f(r.src_bbox); out.tgt_bbox = f(r.tgt_bbox); }
+        if (r.desc) out.desc = r.desc;
+        return out;
+    });
+}
+
+module.exports = { SCHEMAS, KINDS, BOX_ID, DESC_MAX, schemaOf, checkBoxes, grid, frameName, pictureName, rowsFlux3, instructionFlux3, captionFlux3, captionIdeogram4, captionMing, whereWords, wayWords, applyBoxes, rowsFlux31, FLUX31_MAX_BOXES, namesReferences, _descOf: descOf };

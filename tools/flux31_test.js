@@ -81,7 +81,7 @@ function textReq(extra = {}) {
 const READY = { status: "Ready", result: { sample: "https://delivery-eu1.bfl.ai/r/1.png", prompt: "expanded", duration: 9 } };
 const BODIES = [];
 
-async function run(req, verb = "edit") {
+async function run(req, verb = "edit", answer = READY) {
     const calls = [];
     let body = null;
     async function fetch(url, init = {}) {
@@ -89,7 +89,7 @@ async function run(req, verb = "edit") {
         const method = String(init.method || "GET").toUpperCase();
         calls.push({ method, url: String(url), headers: { ...(init.headers || {}) } });
         if (method === "POST") { body = JSON.parse(init.body); return json(200, { id: "t1", cost: 6, polling_url: "https://api.eu1.bfl.ai/v1/get_result?id=t1" }); }
-        if (u.pathname.endsWith("/get_result")) return json(200, READY);
+        if (u.pathname.endsWith("/get_result")) return json(200, answer);
         if (u.hostname.startsWith("delivery")) return new Response(RESULT, { status: 200, headers: { "content-type": "image/png" } });
         return json(404, { detail: "no route" });
     }
@@ -100,8 +100,8 @@ async function run(req, verb = "edit") {
 }
 
 /** The fields of the 3.1 list Scumble may send, and those it never sends. */
-const FIELDS = ["prompt", "images", "mask", "aspect_ratio", "resolution", "mode", "safety_tolerance", "grounding", "output_format"];
-const NEVER = ["bounding_boxes", "width", "height", "version", "webhook_url", "webhook_secret", "user", "seed", "negative_prompt", "input_image", "image"];
+const FIELDS = ["prompt", "images", "mask", "aspect_ratio", "resolution", "mode", "safety_tolerance", "grounding", "output_format", "bounding_boxes"];
+const NEVER = ["width", "height", "version", "webhook_url", "webhook_secret", "user", "seed", "negative_prompt", "input_image", "image"];
 const ASPECTS = [...flux3.FLUX3_ASPECTS, "match_first_image", "auto"];
 
 (async () => {
@@ -114,9 +114,9 @@ const ASPECTS = [...flux3.FLUX3_ASPECTS, "match_first_image", "auto"];
     check("options: accepts safety_tolerance, grounding, mode and mask (the adapter's default too), 10 pictures, boxes in the flux3 format",
         eq(V.options.accepts, ["safety_tolerance", "grounding", "mode", "mask"]) && eq(flux3.FLUX31_ACCEPTS, V.options.accepts) && V.options.max_images === 10 && V.options.boxes === "flux3" && boxes.schemaOf({ options: V.options }) === "flux3", short(V.options));
     const row = (rows, k) => (rows || []).find((s) => s.key === k);
-    check("the edit rows: Mode quality / fast (quality), Send the mask (on), Safety tolerance 0 to 4 (2), Grounding auto / force / off (auto)",
+    check("the edit rows: Mode quality / fast (quality), Send the mask (on), Safety tolerance 0 to 4 (2), Grounding off / auto / force (off, the API's default)",
         eq(row(V.settings, "mode").spec, [["quality", "fast"], { default: "quality" }]) && eq(row(V.settings, "use_mask").spec, ["BOOLEAN", { default: true }])
-        && eq(row(V.settings, "safety_tolerance").spec, ["INT", { default: 2, min: 0, max: 4 }]) && eq(row(V.settings, "grounding").spec, [["auto", "force", "off"], { default: "auto" }]) && V.settings.length === 4, short(V.settings));
+        && eq(row(V.settings, "safety_tolerance").spec, ["INT", { default: 2, min: 0, max: 4 }]) && eq(row(V.settings, "grounding").spec, [["off", "auto", "force"], { default: "off" }]) && eq(row(V.text.settings, "grounding").spec, [["off", "auto", "force"], { default: "off" }]) && V.settings.length === 4, short(V.settings));
     check("Generate new: the same endpoint, sizes 1024 / 2048 / 4096, the reference layers go along, no mask row",
         V.text && V.text.model === V.model && eq(V.text.sizes, [1024, 2048, 4096]) && eq(V.text.refs, { max: null, field: null, model: null, options: null, name: null }) && !row(V.text.settings, "use_mask") && V.text.settings.length === 3, short(V.text));
     check("refs.name 'image {n}', the edit limits the generic ones (no preset list: the answer takes the crop's shape)", V.refs.name === "image {n}" && eq(V.limits.aspects, []) && V.limits.min === 256, short({ refs: V.refs, limits: V.limits }));
@@ -124,11 +124,11 @@ const ASPECTS = [...flux3.FLUX3_ASPECTS, "match_first_image", "auto"];
     console.log("\n--- 2. an edit with the mask ---");
     let x = await run(editReq());
     check("POST to https://api.bfl.ai/v1/flux-3.1-image with x-key", !x.err && x.calls[0].url === "https://api.bfl.ai/v1/flux-3.1-image" && x.calls[0].headers["x-key"] === KEY, x.err || short(x.calls[0]));
-    check("the body: prompt, images [crop], mask, aspect_ratio match_first_image, resolution 1k, mode quality, safety 2, grounding auto, output_format png",
-        x.body && eq(Object.keys(x.body).sort(), [...FIELDS].sort()) && eq(tagsOf(x.body.images), ["CROP"]) && Buffer.from(x.body.mask, "base64").equals(MASK)
-        && x.body.aspect_ratio === "match_first_image" && x.body.resolution === "1k" && x.body.mode === "quality" && x.body.safety_tolerance === 2 && x.body.grounding === "auto" && x.body.output_format === "png",
+    check("the body: prompt, images [crop], mask, aspect_ratio match_first_image, resolution 1k, mode quality, safety 2, grounding off, output_format png",
+        x.body && eq(Object.keys(x.body).sort(), FIELDS.filter((k) => k !== "bounding_boxes").sort()) && eq(tagsOf(x.body.images), ["CROP"]) && Buffer.from(x.body.mask, "base64").equals(MASK)
+        && x.body.aspect_ratio === "match_first_image" && x.body.resolution === "1k" && x.body.mode === "quality" && x.body.safety_tolerance === 2 && x.body.grounding === "off" && x.body.output_format === "png",
         x.err || short(x.body && { ...x.body, images: tagsOf(x.body.images), mask: x.body.mask && tagsOf([x.body.mask]) }));
-    check("nothing of bounding_boxes, width / height, version, the webhook, user or a seed", x.body && NEVER.every((k) => !(k in x.body)), short(x.body && Object.keys(x.body)));
+    check("without boxes no bounding_boxes; nothing of width / height, version, the webhook, user or a seed", x.body && NEVER.every((k) => !(k in x.body)), short(x.body && Object.keys(x.body)));
     check("info: aspect match_first_image, 1k, fit stretch (the answer maps onto the crop), the expanded prompt; no seed",
         x.out && x.out.info.aspect === "match_first_image" && x.out.info.resolution === "1k" && x.out.info.fit === "stretch" && x.out.info.expanded_prompt === "expanded" && x.out.seed === undefined, short(x.out && x.out.info));
     x = await run(editReq({ width: 2048, height: 1536 }));
@@ -193,6 +193,34 @@ const ASPECTS = [...flux3.FLUX3_ASPECTS, "match_first_image", "auto"];
     check("a FLUX 3 edit still sends no mask, mode or output_format, a preset or auto, a boolean grounding",
         !x.err && eq(Object.keys(x.body), ["prompt", "images", "aspect_ratio", "resolution", "safety_tolerance", "grounding"]) && x.body.grounding === true && x.body.aspect_ratio !== "match_first_image"
         && x.calls[0].url === "https://api.bfl.ai/v1/flux-3-image" && flux3.maxOf(r30) === 10, x.err || short(x.body && Object.keys(x.body)));
+
+    console.log("\n--- 6b. from the published docs (2026-12-04): bounding_boxes, No Card Generated ---");
+    const BX = [
+        { id: "cat_1", kind: "new", rect: [0.1, 0.4, 0.5, 0.9], src: null, desc: "a ginger cat" },
+        { id: "door_1", kind: "keep", rect: [0, 0, 0.2, 0.5], src: [0, 0, 0.2, 0.5], desc: "the door" },
+        { id: "bin_1", kind: "remove", rect: [0.6, 0.6, 0.8, 0.9], src: [0.6, 0.6, 0.8, 0.9], desc: "a bin" },
+    ];
+    const breq = editReq({ boxes: BX });
+    const a = boxes.applyBoxes(breq, bfl.layout(breq));
+    check("an edit's boxes go as bounding_boxes in 0..1: new from target without src_bbox, keep from ref_image_0, remove with tgt_bbox null",
+        eq(a.field, [
+            { id: "cat_1", from: "target", tgt_bbox: [0.4, 0.1, 0.9, 0.5], desc: "a ginger cat" },
+            { id: "door_1", from: "ref_image_0", src_bbox: [0, 0, 0.5, 0.2], tgt_bbox: [0, 0, 0.5, 0.2], desc: "the door" },
+            { id: "bin_1", from: "ref_image_0", src_bbox: [0.6, 0.6, 0.9, 0.8], tgt_bbox: null, desc: "a bin" },
+        ]) && !a.prompt.includes("[{") && a.prompt.startsWith("make the door red"), short(a));
+    x = await run(editReq({ prompt: a.prompt, boundingBoxes: a.field }));
+    check("the body carries them as bounding_boxes", !x.err && eq(x.body.bounding_boxes, a.field), x.err || short(x.body && x.body.bounding_boxes));
+    const treq = textReq({ boxes: [BX[0]] });
+    const t = boxes.applyBoxes(treq, bfl.textLayout(treq));
+    check("a new image's box goes as { id, bbox, desc }", eq(t.field, [{ id: "cat_1", bbox: [0.4, 0.1, 0.9, 0.5], desc: "a ginger cat" }]), short(t.field));
+    const a30 = boxes.applyBoxes({ ...breq, options: V30.options }, bfl.layout({ ...breq, options: V30.options }));
+    check("FLUX 3 Image still gets the rows in the prompt, no field", !a30.field && a30.prompt.includes('[{"id":"cat_1"'), short(a30));
+    const many = Array.from({ length: 33 }, (_, i) => ({ id: `box_${i + 1}`, kind: "new", rect: [0.1, 0.1, 0.2, 0.2], src: null, desc: "x" }));
+    let thrown = null;
+    try { boxes.applyBoxes(editReq({ boxes: many }), bfl.layout(editReq())); } catch (e) { thrown = e.message; }
+    check("33 boxes are refused before anything is sent", /at most 32 boxes/.test(thrown || ""), thrown);
+    x = await run(editReq(), "edit", { status: "No Card Generated" });
+    check("No Card Generated ends the poll as a failure", /No Card Generated/.test(x.err || ""), x.err);
 
     console.log("\n--- 7. every 3.1 body against the field list ---");
     const bad = [];

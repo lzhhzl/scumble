@@ -1838,7 +1838,9 @@ except for the seed.
 
 `recipes/flux3_1.json` (2026-12-02), id `flux3_1`, family Black Forest Labs, one variant `bfl`, model `flux-3.1-image`
 (POST `https://api.bfl.ai/v1/flux-3.1-image`, `x-key`, the submit and poll of FLUX 3). **Written the day before the
-release from the field list the user had from BFL; BFL's OpenAPI had no 3.1 yet.** One edit ran live on 2026-12-02
+release from the field list the user had from BFL, checked on 2026-12-04 against the published docs
+(https://docs.bfl.ml/flux_3_1/flux31_image_overview, the endpoint's OpenAPI page, the edit and bounding-box guides).**
+One edit ran live on 2026-12-02
 (the user's third key; the first answered "Your organization does not have access to this endpoint", the second "Not
 authenticated"): the crop 512 x 450 with its mask, Mode quality, Grounding auto, safety 2, in 17 s; BFL took the body
 as sent (no 422), answered `output_mp` 4.19 at `resolution` 2k and named a seed, and the masked area was repainted, so
@@ -1847,24 +1849,31 @@ references beside the mask.
 `options.schema: "flux31"` routes it through `flux3.js` (`isFlux3` true for the host, the poll and the info; `isFlux31`
 for the body). What differs from FLUX 3 Image:
 
-- **The mask.** An edit sends `mask` (`b64(req.mask)`, the PNG of the stitch, white where to repaint, the crop's size)
-  beside `images` while the variant accepts `mask` and the *Send the mask* row (`use_mask`, on by default) is on;
-  read as FLUX Fill's convention, the encoding is not confirmed. With the mask the cap is 9 pictures (the crop
-  included), without it 10 (`maxOf`, `maskGoes`); the layout puts the mask in its own field, not counted, so the
-  preview's cap follows the switch. A text run sends no mask.
+- **The mask.** An edit sends `mask` (`b64(req.mask)`, the PNG of the stitch, the crop's size) beside `images` while
+  the variant accepts `mask` and the *Send the mask* row (`use_mask`, on by default) is on. The docs: image 1 is the
+  target, white may change, black is kept verbatim from it, grey blends (a wide grey band "ghosts" changes that reach
+  into it), at image 1's aspect ratio; base64 or a URL. With the mask the cap is 9 pictures, the crop included (the
+  mask counts as image 10), without it 10 (`maxOf`, `maskGoes`); the layout puts the mask in its own field, so the
+  preview's cap follows the switch. A text run sends no mask. Scumble's mask is the stitch's denoise mask, whose
+  feathered band is wide on a large selection: a harder mask for this route is an open question.
 - **The shape.** An edit sends `aspect_ratio: "match_first_image"` (the crop is image 1, so no preset widening and
   `limits` stay the generic ones) and the tier by area (1k / 2k / 4k, as FLUX 3); `info.fit` "stretch". A text run
   sends the nearest of the 15 presets and the tier, as FLUX 3. The other values of the list (1MP .. 16MP, hd / fhd /
   qhd / uhd, `auto`, width / height) are not sent.
-- **The rows.** Mode `quality` / `fast` (Scumble's default quality; the API's is not known), Grounding `auto` /
-  `force` / `off` (a combo; a boolean from an agent reads as auto / off), Safety tolerance 0 to 4 (2), *Send the
-  mask* on the edit shape only.
-- `output_format: "png"` always (the API's default is JPEG). Not sent: `bounding_boxes` (the item shape is not
-  known; boxes go into the prompt as `boxes: "flux3"` rows, as for FLUX 3), `version`, `webhook_url`,
-  `webhook_secret`, `user`.
+- **The rows.** Mode `quality` / `fast` (quality, as the API's default), Grounding `off` / `auto` / `force` (off,
+  as the API's default since the docs of 2026-12-04; auto before; a boolean from an agent reads as auto / off),
+  Safety tolerance 0 to 4 (2; the schema says 0 to 7, the overview 0 to 4, so the narrower range), *Send the mask* on
+  the edit shape only.
+- **The boxes.** `boxes: "flux3"` builds the FLUX 3 rows; for `schema: "flux31"` `boxes.applyBoxes` returns them as
+  `field` (`rowsFlux31`: the 0 to 1000 grid as 0..1, a New box `from: "target"` without `src_bbox`, which the API
+  answers 422 to, a Remove box `tgt_bbox: null`, a new image's `{ id, bbox, desc }`, at most 32) and the prompt keeps
+  only the caption's sentences, each box named `<id>`; `index.js` puts the field on `req.boundingBoxes` and
+  `flux3.body` sends it as `bounding_boxes`. FLUX 3 Image keeps the rows in its prompt.
+- `output_format: "png"` always (the API's default is JPEG). Not sent: `width` / `height`, `version`, `webhook_url`,
+  `webhook_secret`, `user`. The poll's "No Card Generated" ends a run as a failure (`bfl.js`).
 
-Tested in plain Node by `tools/flux31_test.js` (run by the `recipes` gate). Still to read in BFL's docs: whether 9 counts the crop, the default mode, the range of
-`safety_tolerance`, and the shape of a `bounding_boxes` item (a native box route would replace the prompt rows).
+Tested in plain Node by `tools/flux31_test.js` (run by the `recipes` gate). Not run live: Generate new, Send the mask
+off, references beside the mask, the boxes.
 
 ### Krea 3 Edit
 

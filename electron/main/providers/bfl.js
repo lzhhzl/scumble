@@ -185,7 +185,7 @@ module.exports = {
                 const seed = isF3 ? given(s.result.seed) : num(s.result.seed, req.seed);
                 return { bytes: file.bytes, mime: file.mime, seed, info };
             }
-            if (/Moderated|Error|not found/i.test(status)) {
+            if (/Moderated|Error|not found|No Card/i.test(status)) {
                 const why = /Request Moderated/i.test(status) ? " (the prompt or an input picture was blocked; the same request fails again)"
                     : /Content Moderated/i.test(status) ? " (the result was blocked)" : "";
                 throw new Error("BFL: " + status + why + (s.details ? " " + JSON.stringify(s.details).slice(0, 200) : ""));

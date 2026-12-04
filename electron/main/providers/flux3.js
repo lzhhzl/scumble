@@ -15,15 +15,19 @@
 //
 // The body carries only prompt, the pictures, the shape and the fields the variant's `options.accepts` names.
 //
-// FLUX 3.1 Image (`options.schema: "flux31"`, or an endpoint named flux-3.1..; announced for 2026-12-03, written from
-// the field list the user had from BFL on 2026-12-02, never run, the OpenAPI had no 3.1 then):
+// FLUX 3.1 Image (`options.schema: "flux31"`, or an endpoint named flux-3.1..; released 2026-12-03, checked against
+// docs.bfl.ml/flux_3_1 and its OpenAPI page on 2026-12-04):
 //   POST {FLUX3_BASE}/v1/flux-3.1-image  header x-key
-//        { prompt, images (up to 10, up to 9 with a mask), mask (base64 PNG, white where to repaint, the crop's size:
-//          read as FLUX Fill's, not confirmed), aspect_ratio (the 15 presets | "match_first_image" | "auto"),
-//          resolution ("1k" | "2k" | "4k" besides 1MP..16MP, hd .. uhd, "match_first_image", "auto"), width / height,
-//          bounding_boxes (up to 32, 0..1; not sent: the item shape is not known, boxes go into the prompt as for 3.0),
-//          grounding ("auto" | "force" | "off"), mode ("fast" | "quality"), output_format ("jpeg" | "png", jpeg by
-//          default: png is sent), safety_tolerance, version, webhook_url, webhook_secret, user (none of these four sent) }
+//        { prompt, images (up to 10, up to 9 with a mask: the mask counts as image 10), mask (base64 PNG at image 1's
+//          aspect ratio; image 1 is the target: white may change, black is kept verbatim, grey blends, so a wide grey
+//          band ghosts), aspect_ratio (the 15 presets | "match_first_image" | "auto"), resolution ("1k" | "2k" | "4k"
+//          besides 1MP..16MP, hd .. uhd, "match_first_image", "auto"), width / height (not sent),
+//          bounding_boxes (up to 32: { id, bbox, desc } on a new image, { id, from, src_bbox, tgt_bbox, desc } on an
+//          edit, [y_min, x_min, y_max, x_max] in 0..1; boxes.js rowsFlux31), grounding ("auto" | "force" | "off", off
+//          by default), mode ("fast" | "quality"), output_format ("jpeg" | "png", jpeg by default: png is sent),
+//          safety_tolerance (0 to 7 in the schema, 0 to 4 in the overview: held to 0 to 4), version, webhook_url,
+//          webhook_secret, user (none of these four sent) }
+//   The poll's statuses are 3.0's plus "No Card Generated" (a failure, bfl.js). There is no seed.
 //   An edit sends aspect_ratio "match_first_image" (the crop is image 1, so no preset widening) and the tier by area.
 "use strict";
 
@@ -321,6 +325,8 @@ async function body(req, endpoint, ctx) {
     }
     // PNG for the stitch (3.1's default is JPEG); 3.0's schema has no such field
     if (o.v31) out.output_format = "png";
+    // the document's boxes (boxes.js rowsFlux31, set by index.js); 3.0 gets them in the prompt
+    if (o.v31 && Array.isArray(req.boundingBoxes) && req.boundingBoxes.length) out.bounding_boxes = req.boundingBoxes;
     return out;
 }
 
