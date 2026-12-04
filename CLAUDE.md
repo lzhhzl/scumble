@@ -141,15 +141,17 @@ written down anywhere.
 - **Counts:** 135 MCP tools on `main` (124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
-- **0.1.61 prepared** (2026-12-02, for 2026-12-03 with FLUX 3.1 Image's release; the user: "kannst weiter für release
-  morgen vorbereiten ?"): CHANGELOG section and `package.json` (`ff92f4b1`), `npm run dist`, `dist:portable`, exe gates
-  `rel61-exe` side by side (tiles: `clip`, `comfyview`, `layered` failed as listed flakes, green one at a time
-  `rel61r-t-*`; canvas all green), `dist/Scumble-0.1.61.msix`, `dist/store-listing/whats-new-0.1.61.txt`, the post's
-  draft `dist/plans/post-0.1.61.ts.txt` (its `time` from the published release). The node 0.4.2 in `dist/node_ming`
-  (`05fdf93`, the 0.1.61 editor build, unpushed: its push publishes to the Registry). **FLUX 3.1 ran live** (2026-12-02, the user's third
-  BFL key, in the test profile `dist/live-keys`): an edit with the mask, 17 s, the dog in the selection, no 422; the
-  docs say so (the CHANGELOG, the manual, RECIPES.md). Not run: Generate new, the mask off. Next: the user's word for
-  the release, then the chain of `docs/RELEASING.md`.
+- **0.1.61 is out** (2026-12-04, tag v0.1.61 on `36502baa`, published 07:03:54Z; the user: "ok, mach den release"):
+  FLUX 3.1 Image checked against BFL's published docs the same morning (its own `bounding_boxes` field, Grounding off
+  by default, the mask sent black and white on the user's "ja, mach es so", No Card Generated a failure), Ming Image
+  Design, Relight phase 2, item 38's last 13 commands. Exe gates `rel61b-exe` side by side; `log`, `glb` and `layered`
+  (canvas) green serially, `comfyview` (the control step), `layered` (tiles) and `videoframe` stayed red against the exe
+  while the user worked at the machine (`docs/TESTING.md`, 2026-12-04). The post `v0-1-61` is live (`Portfolio_vercel`
+  `ba2f417`, Vercel success, manual synced), node 0.4.2 pushed (`ComfyUI-InpaintCanvas` `05fdf93`, Registry Pending),
+  `INPAINT_CANVAS_REF` moved, `server.json` 0.1.61 committed (the MCP Registry publish waits for the user's device
+  login). Built: `dist/Scumble-0.1.61.msix`, `dist/store-listing/whats-new-0.1.61.txt` (the user's upload).
+  `DenRakEiw/flux_3_api` 1.1.0 (Flux 3.1 Image) was **flagged** by the Registry's scan as 1.0.0 was: `os.environ.get`
+  of the keys and `requests.get` of the result URL (`flux3_client.py`, `llm_client.py`).
 
 **Open: the user's step or word**
 - **The Store update for 0.1.60:** `dist/Scumble-0.1.60.msix` with `dist/store-listing/whats-new-0.1.60.txt` (the
