@@ -486,6 +486,11 @@ planning it. A new item gets its number and a few lines here; its research goes 
   for Google and OpenRouter (`google/gemini-4-neon`), its price, a check of its tool-call limits against the Gemini
   adapter (`gemini.js`, the smaller cap of `isGemini`). The test profile still had `assistant.maxSteps` 25 from before
   0.1.59 (raised to 100 by hand); a stored value below the new default is kept, so older profiles stop at 25.
+- 81: FLUX 3.1 Image on the other hosts (the user, 2026-12-04: "ist flux 3.1 nur über bfl oder auch open router usw
+  drin ? wenn nicht dann für nächstes update vormerken"). 0.1.61 ships `recipes/flux3_1.json` with the `bfl` variant
+  only. For the next update: read which hosts serve it (as FLUX 3 Image in item 29: Comfy Router, OpenRouter, fal,
+  Oxen, WaveSpeed, Comfy Cloud's partner node) and whether each takes the mask and `bounding_boxes`; a host without
+  the mask edits the whole crop and the stitch keeps the selection, as FLUX 3 Image does there.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; the public texts say "coming soon"). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.
