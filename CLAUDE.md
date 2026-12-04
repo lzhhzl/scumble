@@ -469,8 +469,11 @@ planning it. A new item gets its number and a few lines here; its research goes 
   `flux-3.1-image`, `options.schema: "flux31"`), the 3.1 branch of `flux3.js` (`isFlux31`, `maskGoes`: the mask beside
   `images` while *Send the mask* is on, 9 pictures with it and 10 without; `match_first_image` on an edit; Mode,
   Grounding auto / force / off; `output_format` png), `tools/flux31_test.js` in the `recipes` gate, docs/RECIPES.md
-  "FLUX 3.1 Image". To check at the release: the mask's encoding, whether 9 counts the crop, the default mode, the
-  safety range, the `bounding_boxes` item shape (the boxes go as prompt rows until then). Seen live 2026-12-02 (the
+  "FLUX 3.1 Image". **Checked against BFL's published docs 2026-12-04** (`028c78c7`): 9 counts the crop (the mask is image 10),
+  white may change and black is kept, the boxes go in `bounding_boxes` (`boxes.js` `rowsFlux31`), Grounding off by
+  default, "No Card Generated" a failure; safety held to 0-4 (schema 0-7, overview 0-4). Open: the docs say a wide grey
+  mask band ghosts, Scumble sends the stitch's feathered denoise mask (a harder mask is the user's call). The node
+  `DenRakEiw/flux_3_api` 1.1.0 (Flux 3.1 Image, mask, bounding_boxes) pushed 2026-12-04 (`b9e3de8`), Registry Pending. Seen live 2026-12-02 (the
   Renault deck run): a prompt naming the Renault diamond logo came back 422 "Request Moderated", reason "Protected
   Content"; the same zone described as a "diamond-shaped badge" ran.
 - 80: Gemini 4 Neon for the assistant (the user, 2026-12-02: "am besten mit gemini neon... haben wir das modell schon ?
