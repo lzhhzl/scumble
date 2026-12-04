@@ -180,18 +180,18 @@ function fluxMaxOf(model) {
     return null;
 }
 function fluxLayout(req) {
-    const model = modelOf(req), max = fluxMaxOf(model);
+    const p = req.params || {}, model = String(p.model || req.model || "flux-2-pro"), max = fluxMaxOf(model);
     if (req.kind === "edit") return layoutOf({ seq: [["crop", "input_image"], ...refRoles(req).map(([role, i], k) => [role, `input_image_${k + 2}`, i])], max });
     return layoutOf({ seq: [["crop", "image"]], drops: "apiyi FLUX has no mask inpaint; use an instruction edit instead" });
 }
 function fluxTextLayout(req) {
-    const model = modelOf(req), max = fluxMaxOf(model);
+    const p = req.params || {}, model = String(p.model || req.model || "flux-2-pro"), max = fluxMaxOf(model);
     if (max == null) return layoutOf({ drops: "this model takes no reference images for a new image" });
     return layoutOf({ seq: refRoles(req).map(([role, i], k) => [role, k === 0 ? "input_image" : `input_image_${k + 1}`, i]), max });
 }
 async function fluxEdit(req, ctx) {
     const p = req.params;
-    const model = modelOf(req) || "flux-2-pro";
+    const model = String(p.model || req.model || "flux-2-pro");
     const body = { model, prompt: req.prompt || "", output_format: "png" };
     if (req.seed != null && !p.random_seed) body.seed = req.seed >>> 0;
     const lay = req.kind === "text" ? fluxTextLayout(req) : fluxLayout(req);
