@@ -491,6 +491,13 @@ planning it. A new item gets its number and a few lines here; its research goes 
   only. For the next update: read which hosts serve it (as FLUX 3 Image in item 29: Comfy Router, OpenRouter, fal,
   Oxen, WaveSpeed, Comfy Cloud's partner node) and whether each takes the mask and `bounding_boxes`; a host without
   the mask edits the whole crop and the stitch keeps the selection, as FLUX 3 Image does there.
+- 82: a generic OpenAI-compatible image provider (issue #16, morpheus9393, 2026-12-02; the user, 2026-12-04: "ja,
+  vormerken und ihm antworten"). Today `compat.js` refuses images (language models only) and `openai.js` is fixed to
+  api.openai.com with multipart. Wanted: a recipe with Base URL, key and model id in Settings; `/images/edits` as JSON
+  with the picture as a data URI (multipart as a switch), no `n`, an optional second picture (`image2`);
+  `/images/generations` for Generate new; `b64_json` or `url` back. No mask of its own: the whole crop is edited and the
+  stitch keeps the selection. Tested against a loopback mock; morpheus9393 offered to test against real endpoints. The
+  comment by Webb656 on #16 reads as an ad for one host (not acted on).
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; the public texts say "coming soon"). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.
