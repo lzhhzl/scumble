@@ -2,7 +2,7 @@
 
 What changed in each release, for the people who use Scumble. The release on GitHub carries
 the section for its version; `docs/` and the commit history hold the technical detail.
-## 0.1.61 - 2026-12-03
+## 0.1.61 - 2026-12-04
 
 - **FLUX 3.1 Image** on your Black Forest Labs key. It takes your selection as a mask and repaints only that part of
   the crop (*Send the mask*, on by default), with up to eight more pictures beside it (nine without the mask); the
